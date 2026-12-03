@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="robots" content="noindex">
+<title>Cooperacha · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/coopera.js"></script>
+</head>
+<body>
+<!-- La cooperacha que se comparte en el grupo: cada quien pone lo que quiera con CoDi y todos ven el avance. -->
+<div class="app store-page">
+  <header class="topbar">
+    <span class="brand">Say<b>So</b></span>
+    <div class="flags"><span id="coDemo" class="chip chip-warn" hidden>Demostración</span></div>
+  </header>
+
+  <p id="coLoading" class="fine" role="status">Cargando…</p>
+  <p id="coMissing" class="store-missing" role="alert" hidden></p>
+
+  <!-- 1. Cuánto pones -->
+  <main id="coPool" hidden>
+    <div>
+      <p class="pool-kicker">Cooperacha para</p>
+      <h1 id="coTitle" class="store-title"></h1>
+    </div>
+    <div class="pool-progress">
+      <p id="coRaised" class="pool-raised pool-raised-lg"></p>
+      <div class="bill-meter" aria-hidden="true"><span id="coBar"></span></div>
+      <p id="coProgress" class="bill-progress" aria-live="polite"></p>
+    </div>
+
+    <h2 id="coAsk" class="cu-ask">¿Con cuánto le entras?</h2>
+    <div id="coAmounts" class="chips" role="radiogroup" aria-labelledby="coAsk"></div>
+    <div class="store-custom">
+      <label for="coCustom">Otro monto</label>
+      <input id="coCustom" class="field" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+      <label for="coName" class="sr-only">Tu nombre (opcional)</label>
+      <input id="coName" class="field" type="text" maxlength="24" autocomplete="off"
+             placeholder="Tu nombre (opcional; lo ve quien abra este link)">
+    </div>
+    <ul id="coGifts" class="pool-gifts" aria-label="Quién ya aportó"></ul>
+    <div class="store-pay">
+      <p id="coError" class="store-breakdown" aria-live="polite"></p>
+      <button id="coPay" class="btn btn-primary btn-block" type="button" disabled>Elige cuánto pones</button>
+    </div>
+  </main>
+
+  <!-- 2. Pagar mi aportación -->
+  <main id="coPayment" class="ticket" hidden aria-live="polite">
+    <header class="ticket-head">
+      <span class="card-title">Tu aportación</span>
+      <span id="coStatus" class="chip chip-wait">Esperando pago</span>
+    </header>
+    <svg class="ticket-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+    <strong id="coAmount" class="ticket-amount"></strong>
+    <p id="coConcept" class="ticket-concept"></p>
+    <div id="coCode" class="ticket-code">
+      <span id="coCodeLabel" class="ticket-code-label"></span>
+      <img id="coQr" class="ticket-qr" alt="" width="240" height="240">
+    </div>
+    <a id="coLink" class="btn btn-primary btn-block" hidden>Pagar ahora</a>
+    <p id="coHelp" class="ticket-expires"></p>
+    <div class="ticket-actions">
+      <button id="coSimulate" class="btn btn-ghost" type="button" hidden>Simular mi pago</button>
+      <button id="coReceipt" class="btn btn-ghost" type="button" hidden>Guardar comprobante</button>
+      <button id="coBack" class="btn btn-ghost" type="button">Cambiar monto</button>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

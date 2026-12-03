@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<!-- El nombre de la app vive solo aquí y en el <span class="brand"> del encabezado. -->
+<title>SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SaySo">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<!-- Modo mostrador: pantalla completa que anuncia cada pago -->
+<section id="counter" class="counter" role="dialog" aria-modal="true" aria-labelledby="ctTitle" hidden>
+  <header class="counter-head">
+    <span id="ctTitle" class="counter-title">Modo mostrador</span>
+    <button id="counterClose" class="btn btn-sm counter-close" type="button">Salir</button>
+  </header>
+  <div class="counter-body">
+    <p id="ctLast" class="counter-last" role="status" aria-live="assertive">Esperando pagos…</p>
+    <p id="ctCount" class="counter-count"></p>
+  </div>
+  <footer class="counter-foot">
+    <p id="ctToday" class="counter-today"></p>
+    <p id="ctPending"></p>
+    <p id="ctMuted" class="counter-muted" hidden>La voz está silenciada: los pagos solo se verán en pantalla.</p>
+    <p id="ctAwake" class="counter-note"></p>
+  </footer>
+</section>
+
+<div class="app">
+
+  <header class="topbar">
+    <span class="brand">Say<b>So</b></span>
+    <div class="flags">
+      <span id="demoChip" class="chip chip-warn" hidden title="La verificación de voz es simulada">Modo demo</span>
+      <span id="realChip" class="chip chip-ok" hidden title="Los cobros se generan en CoDi con la API de Pey">Cobros reales · CoDi</span>
+    </div>
+    <button id="muteBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Silenciar la voz del asistente">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="slash" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+    </button>
+    <button id="settingsBtn" class="icon-btn" type="button" aria-haspopup="dialog" aria-label="Ajustes" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h7M16 7h3M5 12h3M12 12h7M5 17h9M18 17h1"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <section class="balance" aria-live="polite">
+    <span id="balanceLabel" class="balance-label">Saldo disponible</span>
+    <strong id="balance" class="balance-amount">—</strong>
+    <span id="balanceNote" class="balance-note"></span>
+  </section>
+
+  <!-- Avisos que se adelantan: una sola línea, uno a la vez -->
+  <div id="insight" class="insight" role="status" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z"/></svg>
+    <span id="insightText"></span>
+    <button id="insightGo" class="insight-go" type="button" hidden>Enviar</button>
+  </div>
+
+  <!-- Pantalla de inicio -->
+  <section id="welcome" class="welcome">
+    <h1 class="welcome-title">Cobra y envía dinero hablando.</h1>
+    <p class="welcome-lead">Dicta cuánto cobrar y muestra el código. Para enviar, solo tu voz puede autorizar.</p>
+    <div id="accessBox" class="access" hidden>
+      <label for="accessCode">Código de acceso de la demo</label>
+      <input id="accessCode" class="field" type="password" maxlength="64" autocomplete="off"
+             autocapitalize="none" spellcheck="false">
+    </div>
+    <button id="startBtn" class="btn btn-primary btn-block" type="button">Empezar</button>
+    <button id="installBtn" class="btn btn-ghost btn-block" type="button" hidden>Instalar SaySo en este equipo</button>
+    <p id="installHint" class="fine" hidden>Para tenerla como app en tu iPhone: toca Compartir y luego
+      “Agregar a inicio”.</p>
+    <p class="fine">Necesitas Chrome o Edge y permitir el micrófono.</p>
+  </section>
+
+  <!-- El principio del producto, en tres tiempos -->
+  <ol class="creed" aria-label="Cómo se decide cada pago">
+    <li><span>La IA</span> propone</li>
+    <li><span>Las reglas</span> deciden</li>
+    <li class="creed-voice"><span>Tu voz</span> <mark>autoriza</mark></li>
+  </ol>
+
+  <main id="main" class="main" hidden>
+    <nav class="segmented" role="tablist" aria-label="Modo">
+      <button id="tabSend" role="tab" aria-selected="true" aria-controls="sendView" type="button">Enviar</button>
+      <button id="tabCharge" role="tab" aria-selected="false" aria-controls="chargeView" type="button">Cobrar</button>
+      <button id="tabBooks" role="tab" aria-selected="false" aria-controls="booksView" type="button">Cuentas</button>
+      <button id="tabBiz" role="tab" aria-selected="false" aria-controls="bizView" type="button">Negocio</button>
+      <span class="segmented-thumb" aria-hidden="true"></span>
+    </nav>
+
+    <!-- ENVIAR: conversación con el asistente -->
+    <section id="sendView" role="tabpanel" aria-labelledby="tabSend" class="view view-send">
+      <button id="enrollPrompt" class="enroll-prompt" type="button" hidden>
+        <svg class="enroll-prompt-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+        <span><b>Registra tu voz</b> para poder enviar dinero</span>
+        <svg class="enroll-prompt-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+      <ol id="log" class="log" aria-live="polite" aria-label="Conversación"></ol>
+
+      <div id="suggestions" class="suggestions">
+        <button type="button" data-say="¿Cuál es mi saldo?">¿Cuál es mi saldo?</button>
+        <button type="button" data-say="Transfiere 250 pesos a Juan Pérez">Transfiere 250 pesos a Juan Pérez</button>
+        <button type="button" data-say="Mándale 100 pesos a mamá">Mándale 100 a mamá</button>
+      </div>
+
+      <!-- Aviso del escudo anti-fraude: el envío está en pausa hasta que la persona decida -->
+      <section id="risk" class="risk" hidden aria-live="assertive" aria-labelledby="riskTitle">
+        <header class="risk-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l7 3v5c0 4.6-2.9 8.4-7 10-4.1-1.6-7-5.4-7-10V6l7-3z"/>
+            <path d="M12 8v5M12 16.2v.1"/>
+          </svg>
+          <span id="riskTitle" class="card-title">Envío en pausa</span>
+        </header>
+        <p class="risk-what"><strong id="riskAmount"></strong> a <strong id="riskRecipient"></strong> se ve inusual:</p>
+        <ul id="riskReasons" class="risk-reasons"></ul>
+        <p class="risk-advice">Si alguien te lo está pidiendo por teléfono o mensaje, no lo hagas.
+          Ningún banco te pide mover tu dinero.</p>
+        <div class="risk-actions">
+          <button id="riskStop" class="btn btn-primary" type="button">Mejor no</button>
+          <button id="riskGo" class="btn btn-ghost" type="button">Sí, continuar</button>
+        </div>
+      </section>
+
+      <!-- Reto de confirmación por voz -->
+      <section id="challenge" class="challenge" hidden aria-live="assertive">
+        <header class="challenge-head">
+          <span class="card-title">Confirma con tu voz</span>
+          <span id="chTimer" class="timer" aria-label="Tiempo restante">1:30</span>
+        </header>
+        <p class="challenge-what">Envío de <strong id="chAmount"></strong> a <strong id="chRecipient"></strong></p>
+        <p class="challenge-say">Toca el micrófono y di en voz alta:</p>
+        <p id="chPhrase" class="challenge-phrase"></p>
+        <input id="chTyped" class="field" type="text" hidden autocomplete="off"
+               placeholder="Escribe la frase y luego toca el micrófono" aria-label="Frase de confirmación">
+        <div class="challenge-foot">
+          <span id="chAttempts" class="attempts" aria-label="Intentos restantes"></span>
+          <button id="chCancel" class="btn btn-ghost btn-sm" type="button">Cancelar envío</button>
+        </div>
+        <div class="progress" aria-hidden="true"><span id="chBar"></span></div>
+      </section>
+    </section>
+
+    <!-- COBRAR: la app como terminal punto de venta -->
+    <section id="chargeView" role="tabpanel" aria-labelledby="tabCharge" class="view view-charge" hidden>
+      <!-- Pedidos de la tienda ya pagados: lo que falta entregar -->
+      <section id="queue" class="queue" hidden aria-labelledby="queueTitle">
+        <header class="queue-head">
+          <h3 id="queueTitle">Pedidos por entregar</h3>
+          <span id="queueCount" class="chip chip-ok" aria-live="polite"></span>
+        </header>
+        <ol id="queueList" class="queue-list"></ol>
+      </section>
+
+      <div id="entry" class="entry">
+      <nav id="chargeTabs" class="subtabs" role="tablist" aria-label="Cómo cobrar">
+        <button type="button" role="tab" data-panel="posForm" aria-selected="true">Monto</button>
+        <button type="button" role="tab" data-panel="shopPanel" aria-selected="false">Productos</button>
+        <button type="button" role="tab" data-panel="billPanel" aria-selected="false">Dividir</button>
+      </nav>
+
+      <div id="posForm" class="pos">
+        <output id="posAmount" class="pos-amount" aria-live="polite">$0.00</output>
+        <input id="posConcept" class="field pos-concept" type="text" maxlength="40" autocomplete="off"
+               placeholder="Concepto (opcional), ej. tacos" aria-label="Concepto del cobro">
+        <div class="keypad" role="group" aria-label="Teclado numérico">
+          <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+          <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+          <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+          <button type="button" data-key="00">00</button><button type="button" data-key="0">0</button>
+          <button type="button" data-key="back" aria-label="Borrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>
+          </button>
+        </div>
+        <button id="posCharge" class="btn btn-primary btn-block" type="button" disabled>Generar cobro</button>
+        <button id="posCash" class="btn btn-ghost cash-btn" type="button" disabled>Me pagó en efectivo: solo anótalo</button>
+      </div>
+
+      <!-- Productos: se tocan para armar el carrito; sale un solo código por todo -->
+      <div id="shopPanel" class="shop" hidden>
+        <ul id="shopGrid" class="shop-grid" aria-label="Productos"></ul>
+        <p id="shopEmpty" class="fine" hidden>Todavía no tienes productos. Agrega el primero aquí abajo, o dilo:
+          “agrega el producto café a 35 pesos”.</p>
+        <form id="shopForm" class="shop-form" hidden>
+          <label for="shopName" class="sr-only">Nombre del producto</label>
+          <input id="shopName" class="field" type="text" maxlength="30" autocomplete="off" placeholder="Producto, ej. Café">
+          <label for="shopPrice" class="sr-only">Precio en pesos</label>
+          <input id="shopPrice" class="field" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+          <label for="shopStock" class="sr-only">Cuántos tienes (opcional)</label>
+          <input id="shopStock" class="field" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="¿Cuántos hay?">
+          <button class="btn btn-primary" type="submit">Agregar</button>
+          <p class="fine shop-form-note">Si escribes cuántos hay, cada venta pagada los descuenta y, al acabarse, la tienda
+            lo marca agotado. Déjalo vacío si no quieres llevar la cuenta.</p>
+        </form>
+        <div class="shop-bar">
+          <output id="shopTotal" class="shop-total" aria-live="polite">$0.00</output>
+          <span id="shopCount" class="shop-count"></span>
+          <button id="shopClear" class="btn btn-ghost btn-sm" type="button" hidden>Vaciar</button>
+        </div>
+        <button id="shopCharge" class="btn btn-primary btn-block" type="button" disabled>Generar cobro</button>
+        <button id="shopCash" class="btn btn-ghost cash-btn" type="button" disabled>Me pagó en efectivo: solo anótalo</button>
+        <button id="shopEdit" class="btn btn-ghost btn-sm shop-edit" type="button" aria-pressed="false" hidden>Editar catálogo</button>
+      </div>
+
+      <!-- Dividir cuenta: propina y partes editables -->
+      <div id="billPanel" class="bill" hidden>
+        <div class="bill-row">
+          <label for="billTotal">Total de la cuenta</label>
+          <input id="billTotal" class="field bill-total" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+        </div>
+        <div class="bill-row">
+          <span id="billPeopleLabel">¿Cuántos fueron?</span>
+          <div class="stepper" role="group" aria-labelledby="billPeopleLabel">
+            <button id="billLess" type="button" aria-label="Una persona menos">−</button>
+            <output id="billPeople" aria-live="polite">4</output>
+            <button id="billMore" type="button" aria-label="Una persona más">+</button>
+          </div>
+        </div>
+        <div class="bill-row">
+          <span id="billTipLabel">Propina</span>
+          <div id="billTips" class="chips" role="radiogroup" aria-labelledby="billTipLabel">
+            <button type="button" role="radio" data-tip="0" aria-checked="true">Sin propina</button>
+            <button type="button" role="radio" data-tip="10" aria-checked="false">10 %</button>
+            <button type="button" role="radio" data-tip="15" aria-checked="false">15 %</button>
+            <button type="button" role="radio" data-tip="20" aria-checked="false">20 %</button>
+          </div>
+        </div>
+        <label class="check bill-mine">
+          <input type="checkbox" id="billMine" checked>
+          <span>Yo pagué la cuenta y soy una de esas personas: solo les cobro a los demás.</span>
+        </label>
+        <label for="billConcept" class="sr-only">Concepto</label>
+        <input id="billConcept" class="field" type="text" maxlength="40" autocomplete="off" placeholder="Concepto (opcional), ej. cena">
+        <p id="billSummary" class="bill-summary" aria-live="polite"></p>
+        <ul id="billShares" class="bill-shares" aria-label="Lo que paga cada persona"></ul>
+        <button id="billEqual" class="btn btn-ghost btn-sm" type="button" hidden>Volver a partes iguales</button>
+        <p id="billError" class="bill-error" role="alert" hidden></p>
+        <button id="billGo" class="btn btn-primary btn-block" type="button" disabled>Crear cuenta y link</button>
+        <p class="fine">Ponle nombre a cada quien para ver quién falta. ¿A alguien le toca menos? Cambia su
+          parte y el resto se reparte entre los demás.</p>
+      </div>
+
+      </div>
+
+      <!-- Cuenta dividida ya generada: un link para todos y quién falta por pagar -->
+      <section id="billCodes" class="bill-codes" hidden aria-labelledby="bcTitle">
+        <header class="bill-codes-head">
+          <div>
+            <h3 id="bcTitle"></h3>
+            <p id="bcProgress" class="bill-progress" aria-live="polite"></p>
+          </div>
+          <button id="bcNew" class="btn btn-ghost btn-sm" type="button">Nueva cuenta</button>
+        </header>
+        <div class="store-card">
+          <img id="bcQr" alt="Código QR con el link de la cuenta" width="132" height="132">
+          <div class="store-card-text">
+            <h3>Un link para todos</h3>
+            <p>Mándalo al grupo o que lo escaneen aquí. Cada quien toca su nombre y paga su parte desde
+              su teléfono.</p>
+            <p id="bcUrl" class="store-url"></p>
+            <p id="bcReach" class="fine"></p>
+          </div>
+          <div class="store-actions">
+            <button id="bcCopy" class="btn btn-primary btn-sm" type="button">Copiar link</button>
+            <button id="bcShare" class="btn btn-ghost btn-sm" type="button" hidden>Compartir</button>
+          </div>
+        </div>
+        <ol id="bcList" class="bill-parts" aria-label="Quién ya pagó"></ol>
+      </section>
+
+      <article id="ticket" class="ticket" hidden aria-live="polite">
+        <header class="ticket-head">
+          <span class="card-title">Cobro</span>
+          <span id="tkStatus" class="chip"></span>
+        </header>
+        <svg class="ticket-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+        <strong id="tkAmount" class="ticket-amount"></strong>
+        <p id="tkConcept" class="ticket-concept"></p>
+        <!-- Cuenta dividida: un solo código que pagan varias personas -->
+        <div id="tkSplit" class="ticket-split" hidden>
+          <span id="tkSplitMarks" class="split-marks" aria-hidden="true"></span>
+          <span id="tkSplitCount" class="split-count"></span>
+          <span id="tkSplitTotal" class="split-total"></span>
+        </div>
+        <div id="tkCode" class="ticket-code">
+          <span id="tkCodeLabel" class="ticket-code-label"></span>
+          <img id="tkQr" class="ticket-qr" alt="" width="240" height="240" hidden>
+          <code id="tkPayload" hidden></code>
+        </div>
+        <!-- Link de cobro: no hay código, se comparte una dirección -->
+        <div id="tkLink" class="ticket-link" hidden>
+          <p id="tkLinkText" class="ticket-link-text"></p>
+          <div id="tkLinkActions" class="ticket-link-actions">
+            <button id="tkCopy" class="btn btn-primary" type="button">Copiar link</button>
+            <button id="tkShare" class="btn btn-ghost" type="button" hidden>Compartir</button>
+          </div>
+        </div>
+        <p id="tkPush" class="ticket-push" hidden></p>
+        <p id="tkExpires" class="ticket-expires"></p>
+        <div class="ticket-actions">
+          <button id="tkSimulate" class="btn btn-ghost" type="button" hidden>Simular pago del cliente</button>
+          <button id="tkReceipt" class="btn btn-ghost" type="button" hidden>Compartir comprobante</button>
+          <button id="tkNew" class="btn btn-primary" type="button">Nuevo cobro</button>
+        </div>
+      </article>
+
+      <!-- Ejemplos para cobrar hablando -->
+      <div id="chargeAsk" class="suggestions" aria-label="Ejemplos para cobrar hablando">
+        <button type="button" data-say="Cobra dos cafés y un pan dulce">Cobra dos cafés y un pan dulce</button>
+        <button type="button" data-say="Mándale un link de 300 pesos por clases">Mándale un link de 300 por clases</button>
+        <button type="button" data-say="Divide 400 pesos entre 4 con 10 por ciento de propina contándome">Divide 400 entre 4 con propina</button>
+      </div>
+      <p class="fine pos-hint">O toca el micrófono y di: “cobra 150 pesos por tacos”. Para que le llegue a su celular,
+        agrega el número: “cóbrale 150 pesos al 55 1234 5678”. También “mándale un link de 300 pesos”,
+        “cobra dos cafés y un pan” o “divide 400 entre 4 con 10 por ciento de propina”.</p>
+    </section>
+
+    <!-- CUENTAS: lo que queda abierto. Fiado, cooperachas y anticipos -->
+    <section id="booksView" role="tabpanel" aria-labelledby="tabBooks" class="view view-charge" hidden>
+      <nav id="booksTabs" class="subtabs" role="tablist" aria-label="Cuentas abiertas">
+        <button type="button" role="tab" data-panel="fiadoPanel" aria-selected="true">Fiado</button>
+        <button type="button" role="tab" data-panel="poolPanel" aria-selected="false">Cooperacha</button>
+        <button type="button" role="tab" data-panel="depositPanel" aria-selected="false">Anticipo</button>
+      </nav>
+
+      <!-- Fiado: la libreta de quién debe cuánto -->
+      <div id="fiadoPanel" class="fiado">
+        <div class="shop-bar">
+          <span class="fiado-label">Te deben</span>
+          <output id="fiadoTotal" class="shop-total" aria-live="polite">$0.00</output>
+        </div>
+        <form id="fiadoForm" class="shop-form">
+          <label for="fiadoName" class="sr-only">A quién se lo apuntas</label>
+          <input id="fiadoName" class="field" type="text" maxlength="30" autocomplete="off" placeholder="¿Quién?">
+          <label for="fiadoAmount" class="sr-only">Cuánto, en pesos</label>
+          <input id="fiadoAmount" class="field" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+          <button class="btn btn-primary" type="submit">Apuntar</button>
+        </form>
+        <ul id="fiadoList" class="bill-parts" aria-label="Quién te debe"></ul>
+        <p id="fiadoEmpty" class="fine">Nadie te debe. Apunta aquí lo que fías, o dilo: “apúntale 50 pesos a doña Mari”.</p>
+        <p class="fine">Al cobrar sale un código por todo lo que debe esa persona. Cuando lo paga, su cuenta se
+          cierra sola. Con «Abono» paga solo una parte y el resto sigue apuntado. Esta libreta solo la ves tú.</p>
+      </div>
+
+      <!-- Cooperacha: una meta y un link donde cada quien pone lo que quiera -->
+      <div id="poolPanel" class="pool" hidden>
+        <form id="poolForm" class="shop-form">
+          <label for="poolTitle" class="sr-only">Para qué es la cooperacha</label>
+          <input id="poolTitle" class="field" type="text" maxlength="40" autocomplete="off" placeholder="Para qué, ej. regalo de Ana">
+          <label for="poolGoal" class="sr-only">Meta en pesos</label>
+          <input id="poolGoal" class="field" type="text" inputmode="decimal" autocomplete="off" placeholder="Meta, ej. 1500">
+          <button class="btn btn-primary" type="submit">Abrir cooperacha</button>
+        </form>
+        <ul id="poolList" class="pool-list" aria-label="Tus cooperachas"></ul>
+        <p id="poolEmpty" class="fine">Junta dinero entre varios: pon para qué es y la meta, y comparte el link.
+          Cada quien pone lo que quiera con CoDi. También puedes decir: “junta 1,500 pesos para el regalo de Ana”.</p>
+      </div>
+
+      <!-- Anticipo: un link de monto fijo; quien aparta deja su nombre -->
+      <div id="depositPanel" class="pool" hidden>
+        <form id="depositForm" class="shop-form">
+          <label for="depositTitle" class="sr-only">Qué se aparta</label>
+          <input id="depositTitle" class="field" type="text" maxlength="40" autocomplete="off" placeholder="Qué se aparta, ej. corte de cabello">
+          <label for="depositAmount" class="sr-only">Anticipo en pesos</label>
+          <input id="depositAmount" class="field" type="text" inputmode="decimal" autocomplete="off" placeholder="Anticipo, ej. 100">
+          <button class="btn btn-primary" type="submit">Crear link</button>
+        </form>
+        <ul id="depositList" class="pool-list" aria-label="Tus links de anticipo"></ul>
+        <p id="depositEmpty" class="fine">Para citas, pasteles o pedidos sobre encargo: pon qué se aparta y de cuánto es
+          el anticipo. Quien abre el link deja su nombre, paga con CoDi y aquí ves quién apartó. También puedes
+          decir: “abre un anticipo de 100 pesos para corte de cabello”.</p>
+      </div>
+    </section>
+
+    <!-- NEGOCIO: la tienda en un código, el equipo, los sellos y las ventas -->
+    <section id="bizView" role="tabpanel" aria-labelledby="tabBiz" class="view view-charge" hidden>
+      <nav id="bizTabs" class="subtabs" role="tablist" aria-label="Tu negocio">
+        <button type="button" role="tab" data-panel="storePanel" aria-selected="true">Tienda</button>
+        <button type="button" role="tab" data-panel="teamPanel" aria-selected="false">Vendedores</button>
+        <button type="button" role="tab" data-panel="loyaltyPanel" aria-selected="false">Sellos</button>
+        <button type="button" role="tab" data-panel="salesPanel" aria-selected="false">Ventas</button>
+      </nav>
+
+      <div id="storePanel" class="biz-panel">
+        <div class="biz-empty" data-needs-catalog>
+          <p>Tu tienda se arma con tus productos: agrégalos y aquí sale el código que tus clientes escanean para elegir y pagar.</p>
+          <button class="btn btn-primary btn-sm" type="button" data-go-products>Agregar productos</button>
+        </div>
+        <!-- La tienda: el cliente escanea, elige y paga por su cuenta -->
+        <section id="storeCard" class="store-card" aria-labelledby="storeTitle" hidden>
+          <p id="storeClosed" class="store-closed" role="status" hidden>Tienda cerrada. Tu código sigue abriendo,
+            pero nadie puede pagar hasta que la abras.</p>
+          <img id="storeQr" alt="Código QR con la dirección de tu tienda" width="132" height="132">
+          <div class="store-card-text">
+            <h3 id="storeTitle">Tu tienda en un código</h3>
+            <p>El cliente lo escanea, elige lo que lleva y le sale su cobro de CoDi. Este código no vence:
+              imprímelo o compártelo.</p>
+            <p id="storeUrl" class="store-url"></p>
+            <p id="storeNote" class="fine"></p>
+          </div>
+          <div class="store-actions">
+            <button id="storeOpen" class="btn btn-ghost btn-sm" type="button">Cerrar tienda</button>
+            <button id="storeCopy" class="btn btn-ghost btn-sm" type="button">Copiar link</button>
+            <button id="storeShare" class="btn btn-ghost btn-sm" type="button" hidden>Compartir</button>
+            <button id="storePrint" class="btn btn-ghost btn-sm" type="button">Imprimir códigos</button>
+            <button id="storeNfc" class="btn btn-ghost btn-sm" type="button" hidden>Grabar etiqueta NFC</button>
+          </div>
+          <form id="tablesForm" class="store-tables">
+            <b>Un código por mesa</b>
+            <p class="fine">Cada pedido te llega marcado: «Mesa 4 · 2 tacos». También sirve para puestos, cuartos o
+              puntos de entrega: cámbiale el nombre.</p>
+            <label for="tablesWord" class="sr-only">Cómo se llaman: mesa, puesto, cuarto</label>
+            <input id="tablesWord" class="field" type="text" maxlength="18" value="Mesa" autocomplete="off">
+            <label for="tablesCount" class="sr-only">Cuántas son</label>
+            <input id="tablesCount" class="field" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="¿Cuántas?">
+            <button class="btn btn-ghost btn-sm" type="submit">Imprimir sus códigos</button>
+          </form>
+        </section>
+      </div>
+
+      <div id="teamPanel" class="biz-panel" hidden>
+        <div class="biz-empty" data-needs-catalog>
+          <p>Con productos en tu catálogo, aquí le das a cada vendedor su propio código y ves cuánto vendió cada quien.</p>
+          <button class="btn btn-primary btn-sm" type="button" data-go-products>Agregar productos</button>
+        </div>
+        <!-- Un código por vendedor: la misma tienda, y cada venta queda a su nombre -->
+        <section id="teamCard" class="side-card" aria-labelledby="teamTitle" hidden>
+          <h3 id="teamTitle">Un código por vendedor</h3>
+          <p class="side-card-lead">Cada quien cobra con su propio código de tu tienda. El dinero llega a tu cuenta y aquí
+            ves cuánto vendió cada uno hoy.</p>
+          <form id="teamForm" class="shop-form side-form">
+            <label for="teamName" class="sr-only">Nombre del vendedor</label>
+            <input id="teamName" class="field" type="text" maxlength="24" autocomplete="off" placeholder="Nombre, ej. Luis">
+            <button class="btn btn-primary" type="submit">Agregar</button>
+          </form>
+          <ul id="teamList" class="bill-parts" aria-label="Tus vendedores"></ul>
+        </section>
+      </div>
+
+      <div id="loyaltyPanel" class="biz-panel" hidden>
+        <div class="biz-empty" data-needs-catalog>
+          <p>Con productos en tu catálogo, aquí activas la tarjeta de sellos: cada compra pagada suma uno.</p>
+          <button class="btn btn-primary btn-sm" type="button" data-go-products>Agregar productos</button>
+        </div>
+        <!-- Cliente frecuente: un sello por compra pagada en la tienda -->
+        <section id="loyaltyCard" class="side-card" aria-labelledby="loyaltyTitle" hidden>
+          <h3 id="loyaltyTitle">Sellos de cliente frecuente</h3>
+          <p id="loyaltyLead" class="side-card-lead"></p>
+          <form id="loyaltyForm" class="loyalty-form">
+            <div class="bill-row">
+              <span id="loyaltyGoalLabel">Sellos para el premio</span>
+              <div class="stepper" role="group" aria-labelledby="loyaltyGoalLabel">
+                <button id="loyaltyLess" type="button" aria-label="Un sello menos">−</button>
+                <output id="loyaltyGoal" aria-live="polite">10</output>
+                <button id="loyaltyMore" type="button" aria-label="Un sello más">+</button>
+              </div>
+            </div>
+            <label for="loyaltyReward" class="sr-only">El premio</label>
+            <input id="loyaltyReward" class="field" type="text" maxlength="40" autocomplete="off" placeholder="El premio, ej. un café gratis">
+            <div class="store-actions">
+              <button id="loyaltySave" class="btn btn-primary btn-sm" type="submit">Activar sellos</button>
+              <button id="loyaltyStop" class="btn btn-ghost btn-sm" type="button" hidden>Desactivar</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div id="salesPanel" class="biz-panel" hidden>
+      <article id="report" class="report" hidden aria-live="polite" aria-labelledby="rpTitle">
+        <header class="report-head">
+          <span id="rpTitle" class="card-title"></span>
+          <button id="rpClose" class="btn btn-ghost btn-sm" type="button">Cerrar reporte</button>
+        </header>
+        <strong id="rpTotal" class="report-total"></strong>
+        <p id="rpCount" class="report-count"></p>
+        <ul id="rpConcepts" class="report-list"></ul>
+        <p id="rpPendingHead" class="report-sub" hidden></p>
+        <ul id="rpPending" class="report-list"></ul>
+        <p id="rpNote" class="fine"></p>
+      </article>
+        <!-- Caja que habla: preguntas del negocio -->
+        <div id="deskAsk" class="suggestions" aria-label="Preguntas de tu caja">
+          <button type="button" data-say="¿Cuánto vendí hoy?">¿Cuánto vendí hoy?</button>
+          <button type="button" data-say="Cierra el día">Cierra el día</button>
+          <button type="button" data-say="¿Cuánto llevo en efectivo?">¿Cuánto llevo en efectivo?</button>
+          <button type="button" data-say="¿Quién no me ha pagado?">¿Quién no me ha pagado?</button>
+          <button type="button" data-say="Ventas por vendedor">Ventas por vendedor</button>
+          <button type="button" data-say="¿Qué pedidos tengo?">¿Qué pedidos tengo?</button>
+          <button type="button" data-say="¿Qué cobros recurrentes tengo?">Cobros recurrentes</button>
+        </div>
+      <!-- Ventas a una hoja de cálculo: se abre en Excel o en Hojas de Google -->
+      <div class="sales-files">
+        <span>Tus ventas en Excel</span>
+        <a id="salesToday" class="btn btn-ghost btn-sm" download>Descargar hoy</a>
+        <a id="salesMonth" class="btn btn-ghost btn-sm" download>Descargar el mes</a>
+      </div>
+      </div>
+    </section>
+
+    <!-- Barra de voz: el micrófono es la acción principal; escribir es la alternativa -->
+    <div class="dock">
+      <div class="dock-status">
+        <p id="partial" class="partial" aria-live="polite"></p>
+        <p id="micLabel" class="seal-label">Toca para hablar</p>
+      </div>
+      <div class="dock-row">
+        <form id="textForm" class="compose">
+          <input id="textInput" class="field" type="text" maxlength="300" autocomplete="off"
+                 placeholder="O escribe aquí…" aria-label="Escribe una instrucción">
+          <button class="compose-send" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            <span class="sr-only">Enviar</span>
+          </button>
+        </form>
+        <div id="seal" class="seal" data-state="idle">
+          <button id="micBtn" class="seal-btn" type="button" aria-describedby="micLabel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+            <span class="sr-only">Hablar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Registro de voz (hoja inferior) -->
+<dialog id="enrollSheet" class="sheet" aria-labelledby="enrollTitle">
+  <h2 id="enrollTitle">Registra tu voz</h2>
+  <p>Tu voz será la llave para confirmar envíos. Graba <b id="enrollNeeded">3</b> muestras leyendo la frase
+     en un lugar sin ruido.</p>
+  <ol id="enrollSteps" class="steps" aria-label="Muestras grabadas"></ol>
+  <div class="enroll-read">
+    <div id="enrollSeal" class="seal seal-sm" data-state="idle">
+      <svg class="seal-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+    </div>
+    <blockquote id="enrollPhrase" class="enroll-phrase"></blockquote>
+  </div>
+  <label class="check">
+    <input type="checkbox" id="consent">
+    <span>Acepto que se guarde una huella de mi voz (dato biométrico) solo para verificar mis pagos.
+      Puedo pedir que se borre.</span>
+  </label>
+  <button id="enrollBtn" class="btn btn-primary btn-block" type="button" disabled>Grabar muestra 1</button>
+  <p id="enrollMsg" class="fine" aria-live="polite"></p>
+  <button id="enrollLater" class="btn btn-ghost btn-block" type="button">Ahora no</button>
+</dialog>
+
+<!-- Ajustes (hoja inferior) -->
+<dialog id="settingsSheet" class="sheet settings" aria-labelledby="settingsTitle">
+  <header class="settings-head">
+    <h2 id="settingsTitle">Ajustes</h2>
+    <button id="settingsClose" class="btn btn-ghost btn-sm" type="button">Cerrar</button>
+  </header>
+  <p id="setMsg" class="settings-msg" role="status" aria-live="polite" hidden></p>
+
+  <section class="settings-group" aria-labelledby="setSpeakTitle">
+    <h3 id="setSpeakTitle">Voz del asistente</h3>
+    <label class="switch-row">
+      <span><b>Leer las respuestas en voz alta</b>
+        <small>Apagado, todo se sigue viendo en pantalla. Se recuerda en este equipo.</small></span>
+      <input id="setSpeak" type="checkbox" role="switch">
+    </label>
+  </section>
+
+  <section class="settings-group" aria-labelledby="setVoiceTitle">
+    <h3 id="setVoiceTitle">Tu voz para autorizar envíos</h3>
+    <p id="setEnrollState"></p>
+    <div class="store-actions">
+      <button id="setEnroll" class="btn btn-primary btn-sm" type="button">Registrar mi voz</button>
+      <button id="setForget" class="btn btn-ghost btn-sm" type="button" hidden>Borrar mi voz</button>
+    </div>
+  </section>
+
+  <section class="settings-group" aria-labelledby="setHomeTitle">
+    <h3 id="setHomeTitle">Al abrir la app</h3>
+    <div class="bill-row">
+      <span id="setHomeLabel">Empezar en</span>
+      <div id="setHome" class="chips" role="radiogroup" aria-labelledby="setHomeLabel">
+        <button type="button" role="radio" data-home="send" aria-checked="true">Enviar</button>
+        <button type="button" role="radio" data-home="charge" aria-checked="false">Cobrar</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings-group" aria-labelledby="setCounterTitle">
+    <h3 id="setCounterTitle">Modo mostrador</h3>
+    <p>Pantalla completa para dejar el teléfono en el mostrador: anuncia cada pago en voz alta y lleva la cuenta del día.</p>
+    <div class="store-actions">
+      <button id="counterOpen" class="btn btn-ghost btn-sm" type="button">Abrir modo mostrador</button>
+    </div>
+  </section>
+
+  <section class="settings-group" aria-labelledby="setInstallTitle">
+    <h3 id="setInstallTitle">SaySo como app</h3>
+    <p id="setInstallNote"></p>
+    <div class="store-actions">
+      <button id="setInstall" class="btn btn-ghost btn-sm" type="button" hidden>Instalar en este equipo</button>
+    </div>
+  </section>
+
+  <section class="settings-group" aria-labelledby="setStatusTitle">
+    <h3 id="setStatusTitle">Cómo está funcionando</h3>
+    <dl id="setStatus" class="settings-status"></dl>
+  </section>
+</dialog>
+
+<!-- Hoja para imprimir: el código de la tienda y uno por producto. Solo se ve al imprimir. -->
+<section id="printSheet" class="print-sheet" aria-hidden="true"></section>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="cashBar" class="toast cash-bar" role="status" hidden>
+  <span id="cashText"></span>
+  <button id="cashUndo" class="btn btn-sm" type="button">Deshacer</button>
+</div>
+</body>
+</html>

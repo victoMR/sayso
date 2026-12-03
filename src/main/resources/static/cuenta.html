@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="robots" content="noindex">
+<title>Cuenta dividida · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/cuenta.js"></script>
+</head>
+<body>
+<!-- La cuenta que se comparte en el grupo: cada quien toca su nombre y paga su parte con CoDi. -->
+<div class="app store-page">
+  <header class="topbar">
+    <span class="brand">Say<b>So</b></span>
+    <div class="flags"><span id="cuDemo" class="chip chip-warn" hidden>Demostración</span></div>
+  </header>
+
+  <p id="cuLoading" class="fine" role="status">Cargando…</p>
+  <p id="cuMissing" class="store-missing" role="alert" hidden></p>
+
+  <!-- 1. Quién eres -->
+  <main id="cuBill" hidden>
+    <div>
+      <h1 id="cuTitle" class="store-title"></h1>
+      <p id="cuSub" class="bill-progress"></p>
+    </div>
+    <div class="bill-meter" aria-hidden="true"><span id="cuBar"></span></div>
+    <p id="cuProgress" class="bill-summary" aria-live="polite"></p>
+    <h2 class="cu-ask">¿Quién eres?</h2>
+    <ul id="cuParts" class="bill-parts"></ul>
+    <p class="fine">Toca tu nombre para pagar tu parte. Esta página se actualiza sola.</p>
+  </main>
+
+  <!-- 2. Pagar mi parte -->
+  <main id="cuPay" class="ticket" hidden aria-live="polite">
+    <header class="ticket-head">
+      <span id="cuName" class="card-title"></span>
+      <span id="cuStatus" class="chip chip-wait">Esperando pago</span>
+    </header>
+    <svg class="ticket-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+    <strong id="cuAmount" class="ticket-amount"></strong>
+    <div id="cuCode" class="ticket-code">
+      <span id="cuCodeLabel" class="ticket-code-label"></span>
+      <img id="cuQr" class="ticket-qr" alt="" width="240" height="240">
+    </div>
+    <a id="cuLink" class="btn btn-primary btn-block" hidden>Pagar ahora</a>
+    <p id="cuHelp" class="ticket-expires"></p>
+    <div class="ticket-actions">
+      <button id="cuSimulate" class="btn btn-ghost" type="button" hidden>Simular mi pago</button>
+      <button id="cuReceipt" class="btn btn-ghost" type="button" hidden>Guardar comprobante</button>
+      <button id="cuBack" class="btn btn-ghost" type="button">Ver la cuenta</button>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

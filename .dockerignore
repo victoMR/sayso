@@ -1,0 +1,13 @@
+# Nada de esto entra a la imagen: ni credenciales ni datos de la cuenta.
+config/
+data/
+target/
+.git/
+.idea/
+.vscode/
+docs/
+notebooks/
+scripts/
+tests/
+*.md
+.env

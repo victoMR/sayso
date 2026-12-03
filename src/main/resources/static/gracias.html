@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="robots" content="noindex">
+<title>SaySo · Pago</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<!-- A esta página regresa quien pagó un link de cobro. No usa el JavaScript de la app ni llama a la API. -->
+<div class="app thanks">
+  <header class="topbar">
+    <span class="brand">Say<b>So</b></span>
+  </header>
+
+  <main id="thanksDone" class="thanks-body">
+    <svg class="thanks-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+    <h1 class="welcome-title">Gracias.</h1>
+    <p class="welcome-lead">Tu pago se está confirmando. Ya puedes cerrar esta página.</p>
+  </main>
+
+  <main id="thanksBack" class="thanks-body" hidden>
+    <svg class="thanks-mark thanks-mark-back" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M24 13v14M24 34v.5"/></svg>
+    <h1 class="welcome-title">No se completó el pago.</h1>
+    <p class="welcome-lead">Puedes volver a abrir el link para intentarlo de nuevo.</p>
+  </main>
+</div>
+<script>
+  // Lo único que decide esta página: si la persona regresó sin pagar (?regreso=1).
+  if (new URLSearchParams(location.search).get('regreso') === '1') {
+    document.getElementById('thanksDone').hidden = true;
+    document.getElementById('thanksBack').hidden = false;
+    document.title = 'SaySo · Pago no completado';
+  }
+</script>
+</body>
+</html>

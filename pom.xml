@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>mx.vozpagos</groupId>
+    <artifactId>voz-pagos</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <name>voz-pagos</name>
+    <description>Asistente de pagos por voz sobre CoDi (prototipo de hackathon)</description>
+
+    <properties>
+        <java.version>17</java.version>
+        <onnxruntime.version>1.19.2</onnxruntime.version>
+        <anthropic.version>3.3.0</anthropic.version>
+        <!-- El SDK de Anthropic pide Jackson 2.19; Spring Boot 3.3 trae 2.17. -->
+        <jackson-bom.version>2.19.4</jackson-bom.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <!-- ONNX Runtime oficial para Java; incluye binarios nativos de Windows/Linux/macOS. -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
+        </dependency>
+        <!-- SDK oficial de Anthropic: interpreta lo que dice la persona (nunca mueve dinero). -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic.version}</version>
+        </dependency>
+        <!-- Dibuja el código QR de CoDi a partir de la cadena que entrega la API de Pey. -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

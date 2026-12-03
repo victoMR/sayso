@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="robots" content="noindex">
+<title>Aparta con anticipo · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/aparta.js"></script>
+</head>
+<body>
+<!-- El link de anticipo: un monto fijo que puso el negocio. Quien aparta deja su nombre y paga con CoDi. -->
+<div class="app store-page">
+  <header class="topbar">
+    <span class="brand">Say<b>So</b></span>
+    <div class="flags"><span id="apDemo" class="chip chip-warn" hidden>Demostración</span></div>
+  </header>
+
+  <p id="apLoading" class="fine" role="status">Cargando…</p>
+  <p id="apMissing" class="store-missing" role="alert" hidden></p>
+
+  <!-- 1. A nombre de quién -->
+  <main id="apForm" hidden>
+    <div>
+      <p class="pool-kicker">Aparta con anticipo</p>
+      <h1 id="apTitle" class="store-title"></h1>
+    </div>
+    <p id="apAmount" class="pool-raised pool-raised-lg"></p>
+    <div class="store-who">
+      <label for="apName">¿A nombre de quién?</label>
+      <input id="apName" class="field" type="text" maxlength="24" autocomplete="given-name" placeholder="Tu nombre">
+    </div>
+    <div class="store-who">
+      <label for="apNote">¿Para cuándo o qué necesitas? (opcional)</label>
+      <input id="apNote" class="field" type="text" maxlength="40" autocomplete="off" placeholder="ej. sábado a las 5">
+    </div>
+    <p class="fine">Tu nombre y tu nota solo los ve el negocio. El día y la hora los confirmas con el negocio:
+      este pago es el anticipo, no una agenda.</p>
+    <div class="store-pay">
+      <p id="apError" class="store-breakdown" aria-live="polite"></p>
+      <button id="apPay" class="btn btn-primary btn-block" type="button"></button>
+    </div>
+  </main>
+
+  <!-- 2. Pagar el anticipo -->
+  <main id="apPayment" class="ticket" hidden aria-live="polite">
+    <header class="ticket-head">
+      <span class="card-title">Tu anticipo</span>
+      <span id="apStatus" class="chip chip-wait">Esperando pago</span>
+    </header>
+    <svg class="ticket-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+    <strong id="apPaid" class="ticket-amount"></strong>
+    <p id="apConcept" class="ticket-concept"></p>
+    <div id="apCode" class="ticket-code">
+      <span id="apCodeLabel" class="ticket-code-label"></span>
+      <img id="apQr" class="ticket-qr" alt="" width="240" height="240">
+    </div>
+    <a id="apLink" class="btn btn-primary btn-block" hidden>Pagar ahora</a>
+    <p id="apHelp" class="ticket-expires"></p>
+    <div class="ticket-actions">
+      <button id="apSimulate" class="btn btn-ghost" type="button" hidden>Simular mi pago</button>
+      <button id="apReceipt" class="btn btn-ghost" type="button" hidden>Guardar comprobante</button>
+      <button id="apBack" class="btn btn-ghost" type="button">Regresar</button>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

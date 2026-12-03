@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Tu cuenta · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/debe.js"></script>
+</head>
+<body>
+<!-- La cuenta de fiado por link: quien debe ve cuánto debe y la paga toda o abona, con CoDi. -->
+<div class="app store-page">
+  <header class="topbar">
+    <span class="brand">Say<b>So</b></span>
+    <div class="flags"><span id="dbDemo" class="chip chip-warn" hidden>Demostración</span></div>
+  </header>
+
+  <p id="dbLoading" class="fine" role="status">Cargando…</p>
+  <p id="dbMissing" class="store-missing" role="alert" hidden></p>
+
+  <!-- 1. Cuánto debo y cuánto pago -->
+  <main id="dbForm" hidden>
+    <div>
+      <p class="pool-kicker">Cuenta de</p>
+      <h1 id="dbName" class="store-title"></h1>
+    </div>
+    <p id="dbBalance" class="pool-raised pool-raised-lg"></p>
+    <div class="bill-row">
+      <span id="dbHowLabel">¿Cuánto pagas hoy?</span>
+      <div id="dbHow" class="chips" role="radiogroup" aria-labelledby="dbHowLabel">
+        <button type="button" role="radio" data-how="all" aria-checked="true">Todo</button>
+        <button type="button" role="radio" data-how="part" aria-checked="false">Abono una parte</button>
+      </div>
+    </div>
+    <div id="dbPartRow" class="store-who" hidden>
+      <label for="dbPart">¿Cuánto abonas?</label>
+      <input id="dbPart" class="field" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+    </div>
+    <p class="fine">El pago es para quien te mandó este link, con CoDi desde la app de tu banco. Tu cuenta baja
+      sola cuando el banco confirma el pago.</p>
+    <div class="store-pay">
+      <p id="dbError" class="store-breakdown" aria-live="polite"></p>
+      <button id="dbPay" class="btn btn-primary btn-block" type="button"></button>
+    </div>
+  </main>
+
+  <!-- 2. Pagar -->
+  <main id="dbPayment" class="ticket" hidden aria-live="polite">
+    <header class="ticket-head">
+      <span class="card-title">Tu pago</span>
+      <span id="dbStatus" class="chip chip-wait">Esperando pago</span>
+    </header>
+    <svg class="ticket-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+    <strong id="dbPaid" class="ticket-amount"></strong>
+    <p id="dbConcept" class="ticket-concept"></p>
+    <div id="dbCode" class="ticket-code">
+      <span id="dbCodeLabel" class="ticket-code-label"></span>
+      <img id="dbQr" class="ticket-qr" alt="" width="240" height="240">
+    </div>
+    <a id="dbLink" class="btn btn-primary btn-block" hidden>Pagar ahora</a>
+    <p id="dbHelp" class="ticket-expires"></p>
+    <div class="ticket-actions">
+      <button id="dbSimulate" class="btn btn-ghost" type="button" hidden>Simular mi pago</button>
+      <button id="dbReceipt" class="btn btn-ghost" type="button" hidden>Guardar comprobante</button>
+      <button id="dbBack" class="btn btn-ghost" type="button">Regresar</button>
+    </div>
+  </main>
+
+  <!-- 3. Ya no debo nada -->
+  <main id="dbSettled" class="debt-settled" hidden>
+    <svg class="ticket-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 24.5l7 7 13-14"/></svg>
+    <h1 id="dbSettledTitle">Tu cuenta ya quedó saldada</h1>
+    <p>No debes nada por este link. ¡Gracias!</p>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
