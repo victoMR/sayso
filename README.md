@@ -1,63 +1,236 @@
-# SaySo — pagos por voz sobre CoDi (prototipo de hackathon)
+# SaySo
+
+**Cobra con códigos QR de CoDi hablando.** Dices o tecleas cuánto, enseñas el código y tu cliente paga desde la
+app de su banco. Alrededor de ese código, lo que un negocio usa todos los días: productos, pedidos, fiado,
+cooperachas, vendedores y el corte. Y para enviar dinero, solo tu voz puede autorizar.
+
+<p align="center">
+  <img src="src/main/resources/static/img/guia/cobrar-monto.jpg" width="230" alt="Cobrar: $150.00 tecleados, concepto tacos">
+  <img src="src/main/resources/static/img/guia/cobrar-codigo.jpg" width="230" alt="El ticket con el código QR del cobro, esperando pago">
+  <img src="src/main/resources/static/img/guia/cobrar-pagado.jpg" width="230" alt="El ticket en verde: pagado">
+</p>
+<p align="center"><em>1. Di o teclea cuánto · 2. Enseña el código · 3. Se pone verde cuando pagan</em></p>
+
+Prototipo para el Hackatón México 2026. Backend en Java + Spring Boot (Maven); la interfaz es una página web
+sin paso de compilación, servida por el mismo backend.
 
 > El nombre del producto es **SaySo** («on your say-so»: con tu autorización, que es lo que hace tu voz).
 > Los identificadores técnicos conservan el nombre de trabajo anterior: paquete `mx.vozpagos`, propiedades
 > `vozpagos.*` y variables `VOZPAGOS_*`.
 
-Asistente bancario conversacional: abres la app, te dice tu saldo y le hablas como a una persona.
-
-- **Enviar:** "haz una transferencia a Juan" → confirma que el contacto existe → pregunta cuánto →
-  te lee la operación → **solo se ejecuta si tu voz se verifica como la del titular**.
-- **Cobrar:** la misma app funciona como terminal: "cobrar 150 pesos por tacos" genera una
-  solicitud de cobro (estilo CoDi) y avisa cuando se paga.
-
-Backend en **Java 21 + Spring Boot** (Maven). Interfaz web de una sola página servida por el backend.
-
-> **Estado real de este primer corte:** el código y las pruebas están escritos, pero **no se han
-> compilado ni ejecutado** porque en la máquina donde se escribió no había JDK ni Maven.
-> Lo primero que hay que hacer es instalar el JDK y correr `mvn test` (ver abajo).
+**En este documento:** [Qué es](#qué-es) · [Cómo correrlo](#cómo-correrlo) ·
+[Cómo se usa, en fotos](#cómo-se-usa-en-fotos) · [Arquitectura](#arquitectura) ·
+[CoDi con la API de Pey](#codi-con-la-api-de-pey) · [Demo pública](#demo-pública-despliegue) · [Pruebas](#pruebas)
 
 ---
 
-## Qué necesitas instalar
+## Qué es
 
-| Qué | Para qué | Cómo |
-|---|---|---|
-| JDK 21 | compilar y ejecutar | `winget install EclipseAdoptium.Temurin.21.JDK` |
-| Maven 3.9+ | construir y correr pruebas | Descarga el zip de <https://maven.apache.org/download.cgi> y agrega `bin` al PATH (o `choco install maven` / `scoop install maven` si usas esos gestores) |
-| Chrome o Edge | la interfaz usa Web Speech API (es-MX) | — |
-| Modelo ONNX de voz (opcional) | verificación de voz **real** | ver "Verificación de voz real" |
-| Cuenta y API key de Pey (opcional) | cobros CoDi reales | [portal.pey.mx](https://portal.pey.mx); ver "CoDi con la API de Pey" |
+- **Una terminal de cobro en el teléfono.** Genera el código QR de CoDi (con la API de Pey). Quien paga usa la
+  app de su banco: no instala nada, y el negocio no necesita terminal.
+- **Se maneja hablando.** «Cobra 150 pesos por tacos», «apúntale 80 a doña Mari», «¿cuánto vendí hoy?». Todo
+  tiene también su botón y se puede escribir.
+- **Lleva el negocio.** Catálogo con existencias, una tienda en un solo código, pedidos por mesa, fiado,
+  cooperachas, anticipos, un código por vendedor, sellos de cliente frecuente y ventas a Excel.
+- **Tu voz es la llave.** Un envío solo sale si quien lo confirma es el titular: la app verifica la voz y un
+  código de un solo uso. La IA propone, las reglas deciden, tu voz autoriza.
 
-Abre una terminal nueva después de instalar y verifica con `java -version` y `mvn -v`.
+**Qué es real y qué es de práctica.** Tal como se clona, todo corre en demostración: los códigos dicen «Código
+de demostración» y el pago se simula con un botón, así que no se mueve dinero. Con las llaves de Pey, los
+cobros son CoDi reales (ver [CoDi con la API de Pey](#codi-con-la-api-de-pey)). Los envíos salen siempre de
+una cuenta de práctica: la API de Pey solo cobra.
+
+---
 
 ## Cómo correrlo
 
+### 1. Lo que necesitas
+
+| Qué | Para qué | Cómo |
+|---|---|---|
+| JDK 17 o más nuevo (probado con el 21) | compilar y ejecutar | `winget install EclipseAdoptium.Temurin.21.JDK` |
+| Maven 3.9+ | construir, correr y probar | zip de <https://maven.apache.org/download.cgi> con `bin` en el PATH (o `choco install maven` / `scoop install maven`) |
+| Chrome o Edge | la interfaz usa el reconocimiento de voz del navegador (es-MX) | — |
+
+Abre una terminal **nueva** después de instalar y comprueba con `java -version` y `mvn -v`.
+
+No hacen falta para empezar: el modelo de voz, las llaves de IA ni la cuenta de Pey. Están en
+[Para ir más lejos](#para-ir-más-lejos).
+
+### 2. Bájalo
+
 ```powershell
-cd voice-id
-mvn test                 # corre todas las pruebas
-mvn spring-boot:run      # levanta el servidor en http://localhost:8080
+git clone https://github.com/victoMR/sayso.git
+cd sayso
 ```
 
-Abre <http://localhost:8080> en Chrome o Edge y permite el micrófono.
+(El repositorio es privado: necesitas que te den acceso.)
 
-### Flujo de la demo
+### 3. Arráncalo
 
-1. Toca **Empezar**: el bot te saluda y te dice tu saldo ($12,500.00 en la cuenta de demostración).
-2. En **Registrar mi voz**: acepta el consentimiento y graba 3 muestras leyendo las frases.
-3. Toca **Hablar** y di: *"haz una transferencia a Juan"*. Hay dos Juanes, así que pregunta a cuál;
-   responde *"Pérez"*. Luego pregunta cuánto: *"doscientos cincuenta pesos"*.
-4. El bot lee la operación y muestra una frase con código, por ejemplo **"confirmo, código 4 7 1 9"**.
-   Toca **Confirmar con mi voz** y dila. Si la voz y el código coinciden, se envía el dinero y te dice
-   el nuevo saldo. Para detenerlo di *"cancelar"*.
-5. Pestaña **Cobrar**: di *"cobrar 150 pesos por tacos"* y luego *"sí"* (o usa el formulario).
-   Aparece el cobro; con **Simular pago del cliente** se marca como pagado y sube tu saldo.
+El repositorio no trae el modelo de verificación de voz (pesa 26 MB y no se versiona), y sin él el servidor
+no arranca en su modo normal. Para un clon recién bajado, arráncalo con la voz simulada:
 
-Contactos de demostración: Juan Pérez, Juan García, María Hernández (alias "mamá"), Luis Ramírez,
-Tienda Don Pepe. Si el navegador no reconoce voz, se puede escribir en el cuadro de texto.
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.arguments=--vozpagos.voice.mode=fake"
+```
 
-Por defecto arranca en **modo demo** (`vozpagos.voice.mode=fake`): la verificación de voz es
-simulada y **no es segura** (acepta casi cualquier voz). La interfaz lo avisa con una franja amarilla.
+La primera vez Maven descarga dependencias y tarda unos minutos. Cuando la terminal diga
+`Started VozPagosApplication`, abre <http://localhost:8080> en Chrome o Edge y permite el micrófono.
+Para detenerlo: `Ctrl` + `C` en la terminal.
+
+En modo `fake` la verificación de voz **no es segura** (acepta casi cualquier voz) y la app lo avisa con
+la etiqueta «Modo demo». Sirve para conocer la app, no para presentarla.
+
+### 4. Primer recorrido (dos minutos)
+
+1. Toca **Empezar**. El asistente te saluda y te dice tu saldo de demostración.
+2. Ve a **Cobrar**, teclea `150`, escribe «tacos» y toca **Generar cobro**. Sale el ticket con su código.
+3. Toca **Simular pago del cliente**: el ticket se pone verde y sube tu saldo.
+4. Ahora dilo (o escríbelo en la caja de abajo): «cobra dos cafés y un pan dulce», «apúntale 80 pesos a
+   doña Mari», «¿cuánto vendí hoy?».
+5. En **Enviar**: «transfiere 250 pesos a Juan Pérez». La app te pide registrar tu voz (tres frases) y
+   luego confirmar con una frase y un código.
+
+El botón **?** de arriba abre la guía con fotos en la sección que estés viendo. También está en
+<http://localhost:8080/guia.html>.
+
+Contactos de demostración: Juan Pérez, Juan García, María Hernández (alias «mamá»), Luis Ramírez y Tienda
+Don Pepe.
+
+### Si algo falla
+
+| Lo que pasa | Por qué | Qué hacer |
+|---|---|---|
+| No arranca y el error menciona `models/speaker.onnx` | falta el modelo de voz | usa el comando del paso 3 (`--vozpagos.voice.mode=fake`) o baja el modelo (abajo) |
+| `Port 8080 was already in use` | otro programa usa el puerto | agrega otro puerto: `"-Dspring-boot.run.arguments=--vozpagos.voice.mode=fake --server.port=8081"` |
+| `mvn` o `java` «no se reconoce» | no están en el PATH | abre una terminal nueva; revisa `java -version` y `mvn -v` |
+| El micrófono no escucha | navegador sin reconocimiento de voz o permiso negado | usa Chrome o Edge y permite el micrófono; mientras, todo se puede escribir |
+| Desde otro teléfono no abre | por seguridad solo escucha en esta computadora (`server.address=127.0.0.1`) | para abrirla a otros equipos hay que publicarla con código de acceso: [Demo pública](#demo-pública-despliegue) |
+| Los links de tienda o de cuenta «solo abren en este equipo» | lo mismo: la dirección es `localhost` | igual: [Demo pública](#demo-pública-despliegue) |
+
+### Para ir más lejos
+
+Las llaves y ajustes propios van en `config/application.properties` (Spring lo lee solo y git lo ignora) o en
+variables de entorno. **Nunca en el repositorio ni en el código de la página.**
+
+| Quiero… | Qué hacer |
+|---|---|
+| Verificación de voz real | Baja `voxceleb_resnet34_LM.onnx` de <https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM>, guárdalo como `models/speaker.onnx` y arranca con `mvn spring-boot:run` a secas. Detalle en [Verificación de voz real (activa)](#verificación-de-voz-real-activa). |
+| Que la IA entienda frases libres | Define `GROQ_API_KEY` y/o `ANTHROPIC_API_KEY`. Sin llaves, la app entiende con reglas fijas. Ver [IA que entiende](#ia-que-entiende-groq-y-claude). |
+| Cobros CoDi reales | Define `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` y usa `vozpagos.gateway=pey`. Ver [Ponerlo a andar](#ponerlo-a-andar). |
+| Que la abran otros (jurado, clientes) | Código de acceso y HTTPS. Ver [Demo pública](#demo-pública-despliegue). |
+| Correr las pruebas | `mvn test`. Son 243; en un clon sin el modelo de voz, una se salta (la que compara voces con el modelo). |
+
+Lo que la app guarda (ventas, fiado, pedidos, huella de voz cifrada) queda en `data/` y `config/`, fuera de
+git. Para empezar de cero, detén el servidor y borra `data/agenda/`.
+
+---
+
+## Cómo se usa, en fotos
+
+La guía completa, con pasos y frases de ejemplo, viene dentro de la app: <http://localhost:8080/guia.html>
+(archivo [`guia.html`](src/main/resources/static/guia.html)). Aquí va el resumen. Las fotos son de la app
+corriendo en demostración.
+
+### Cobrar
+
+Para quien tienes enfrente: un monto, varios productos o una cuenta entre varios.
+
+<table>
+  <tr>
+    <td align="center"><img src="src/main/resources/static/img/guia/cobrar-productos.jpg" width="210" alt="Productos: dos cafés y un pan, $88.00"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cobrar-dividir.jpg" width="210" alt="Dividir: $440.00 entre cuatro"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cobrar-dividir-link.jpg" width="210" alt="Un link para todos y quién falta"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Productos</b><br>se tocan y sale un solo código</td>
+    <td align="center"><b>Dividir</b><br>total, personas y propina</td>
+    <td align="center"><b>Un link para todos</b><br>cada quien paga su parte</td>
+  </tr>
+</table>
+
+Dilo así: «cobra 150 pesos por tacos» · «cobra dos cafés y un pan dulce» · «mándale un link de 300 pesos por
+clases» · «divide 400 pesos entre 4 con 10 por ciento de propina contándome» · «vendí 80 pesos en efectivo
+por tacos».
+
+### Tu tienda en un código
+
+Un código impreso en el puesto (o uno por mesa). El cliente lo escanea, elige, paga y se queda con su número
+de pedido; el negocio ve la fila y avisa cuando está listo.
+
+<table>
+  <tr>
+    <td align="center"><img src="src/main/resources/static/img/guia/negocio-tienda.jpg" width="190" alt="El código de la tienda"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cliente-tienda.jpg" width="190" alt="La tienda en el teléfono del cliente, Mesa 4"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cobrar-pedidos.jpg" width="190" alt="Pedidos por entregar, con mesa y nota"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cliente-listo.jpg" width="190" alt="Tu pedido 6 está listo"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Negocio</b><br>su código, que no vence</td>
+    <td align="center"><b>Cliente</b><br>elige y paga desde su teléfono</td>
+    <td align="center"><b>Negocio</b><br>pedidos pagados, con mesa y nota</td>
+    <td align="center"><b>Cliente</b><br>«tu pedido está listo»</td>
+  </tr>
+</table>
+
+Dilo así: «¿qué pedidos tengo?» · «el pedido 6 está listo» · «cierra la tienda».
+
+### Cuentas: fiado, cooperacha y anticipo
+
+<table>
+  <tr>
+    <td align="center"><img src="src/main/resources/static/img/guia/cuentas-fiado.jpg" width="190" alt="Fiado: te deben $125.00"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cliente-debe.jpg" width="190" alt="La cuenta de doña Mari: paga todo o abona"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cuentas-cooperacha.jpg" width="190" alt="Cooperacha: $750.00 de $1,500.00"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/cliente-coopera.jpg" width="190" alt="Página de la cooperacha para aportar"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Fiado</b><br>quién debe y cuánto</td>
+    <td align="center"><b>Quien debe</b><br>ve su cuenta y paga o abona</td>
+    <td align="center"><b>Cooperacha</b><br>cuánto va y quién aportó</td>
+    <td align="center"><b>Quien coopera</b><br>elige con cuánto le entra</td>
+  </tr>
+</table>
+
+Dilo así: «apúntale 80 pesos a doña Mari» · «doña Mari me abonó 10» · «mándale su cuenta a doña Mari» ·
+«junta 1,500 pesos para el regalo de Ana» · «abre un anticipo de 100 pesos para corte de cabello».
+
+### Negocio: vendedores, sellos y ventas
+
+<table>
+  <tr>
+    <td align="center"><img src="src/main/resources/static/img/guia/negocio-vendedores.jpg" width="190" alt="Vendedores: Luis y su código"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/vendedor.jpg" width="190" alt="La pantalla del vendedor: te pagaron $90.00"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/negocio-sellos.jpg" width="190" alt="Sellos: tres sellos, un café gratis"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/negocio-ventas.jpg" width="190" alt="Ventas de hoy por concepto"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Un código por vendedor</b><br>y cuánto lleva cada quien</td>
+    <td align="center"><b>Su pantalla</b><br>«te pagaron», al momento</td>
+    <td align="center"><b>Sellos</b><br>cliente frecuente</td>
+    <td align="center"><b>Ventas</b><br>corte del día y hoja para Excel</td>
+  </tr>
+</table>
+
+Dilo así: «¿cuánto vendí hoy?» · «cierra el día» · «¿cuánto llevo en efectivo?» · «ventas por vendedor».
+
+### Enviar con tu voz y Ajustes
+
+<table>
+  <tr>
+    <td align="center"><img src="src/main/resources/static/img/guia/enviar.jpg" width="190" alt="Enviar: el asistente saluda con el saldo"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/enviar-confirma.jpg" width="190" alt="Confirma con tu voz: confirmo, código 6 7 1 9"></td>
+    <td align="center"><img src="src/main/resources/static/img/guia/ajustes.jpg" width="190" alt="Ajustes"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Enviar</b><br>le hablas como a una persona</td>
+    <td align="center"><b>Confirmar</b><br>tu voz y un código de un solo uso</td>
+    <td align="center"><b>Ajustes</b><br>voz, inicio, mostrador, instalar</td>
+  </tr>
+</table>
+
+Dilo así: «¿cuál es mi saldo?» · «transfiere 250 pesos a Juan Pérez» · «mándale 100 pesos a mamá».
 
 ---
 
@@ -82,7 +255,8 @@ Cada pieza está detrás de una interfaz y se prueba por separado. Código en `s
 | Archivo | Responsabilidad |
 |---|---|
 | `index.html` | Estructura: saldo, las cuatro secciones (Enviar, Cobrar, Cuentas, Negocio), reto de voz, terminal, hojas de registro de voz y de ajustes. |
-| `css/app.css` | Diseño "papel moneda": tinta índigo, roseta guilloché como sello de voz, montos en tipografía de billete. |
+| `css/app.css` | Diseño «tinta y limón»: lienzo color hueso, tinta casi negra y un solo acento, el limón, que es de la voz. El ticket del cobro es la pieza más oscura para que el QR resalte. |
+| `guia.html`, `css/guia.css`, `js/guia.js` | La guía de uso: página fija, sin llamadas al servidor, con una foto de cada pantalla (`img/guia/`), pasos y frases de ejemplo. La abre el botón «?» en el capítulo de la sección actual. |
 | `js/main.js` | Arranque y orquestación: sesión, conversación, micrófono, pestañas. |
 | `js/api.js` | Único cliente HTTP del backend (errores como `ApiError` con mensaje en español). |
 | `js/audio.js` | Micrófono → WAV PCM 16 kHz mono + nivel de audio en vivo. |
@@ -102,7 +276,8 @@ Cada pieza está detrás de una interfaz y se prueba por separado. Código en `s
 | **Cobrar** | Lo del momento, con el cliente enfrente. Arriba, los pedidos por entregar. | Monto · Productos · Dividir |
 | **Cuentas** | Lo que queda abierto. | Fiado · Cooperacha · Anticipo |
 | **Negocio** | La tienda y cómo va. | Tienda (código, abrir y cerrar, mesas) · Vendedores · Sellos · Ventas (reportes, preguntas de la caja, Excel) |
-| **Ajustes** (engrane) | Lo que se configura una vez. | Voz del asistente, registro de voz, sección de inicio, modo mostrador, instalar la app, estado |
+| **Ajustes** (engrane) | Lo que se configura una vez. | Voz del asistente, registro de voz, sección de inicio, modo mostrador, instalar la app, guía de uso, estado |
+| **Ayuda** («?») | Cómo se usa lo que estás viendo. | Abre `guia.html` en el capítulo de la sección actual |
 
 Un cobro siempre se enseña en Cobrar, se haya generado donde se haya generado (por ejemplo, desde Fiado), y
 un reporte («¿cuánto vendí hoy?») siempre abre en Negocio → Ventas. Silenciar la voz y la sección de inicio
@@ -446,7 +621,7 @@ El modelo **no está en el repositorio** y hay que conseguirlo aparte:
 El código espera una entrada `[1, cuadros, 80]` (fbank con media normalizada) y una salida `[1, D]`,
 que es el formato de exportación de WeSpeaker. Si usas otro modelo, confirma que fue entrenado con
 la misma extracción (16 kHz, 80 bandas mel, ventana 25 ms / paso 10 ms, Hamming, sin dither); los
-parámetros están en `voice/FbankExtractor.java`. **Esta ruta no se ha probado con un modelo real.**
+parámetros están en `voice/FbankExtractor.java`. Ya está probado con el ResNet34-LM de WeSpeaker: ver «Verificación de voz real (activa)», al final.
 
 ## CoDi con la API de Pey
 
@@ -680,21 +855,19 @@ inicio de sesión y despliegue público con HTTPS. Pruebas de la conexión con P
 
 ## Carpetas
 
-`models/` guarda el modelo ONNX (ignorado por git). Las carpetas `data/`, `docs/`, `notebooks/`,
-`scripts/`, `tests/` y `src/api`, `src/embeddings`, `src/features`, `src/identification`,
-`src/preprocessing` quedaron vacías de un esqueleto anterior y se pueden borrar.
+| Carpeta | Qué hay | ¿Va a git? |
+|---|---|---|
+| `src/main/java/mx/vozpagos/` | el backend | sí |
+| `src/main/resources/static/` | la interfaz, la guía y sus fotos | sí |
+| `src/test/` | las pruebas | sí |
+| `scripts/` | `make-test-voices.ps1`, que genera voces sintéticas para probar el modelo | sí |
+| `models/` | el modelo ONNX de voz | no (solo `.gitkeep`) |
+| `config/` | llaves y ajustes locales (`application.properties`, `voz.key`) | no |
+| `data/` | lo que la app guarda: ventas, fiado, pedidos, huellas de voz cifradas | no |
 
-## Compilar y ejecutar en esta máquina
-
-Java 17 y Maven están en el disco D, sin instalar en el sistema (el `pom.xml` apunta a Java 17):
-
-```powershell
-$env:JAVA_HOME = 'D:\Android\jdk'
-D:\tools\apache-maven-3.9.9\bin\mvn "-Dmaven.repo.local=D:\tools\m2" test
-D:\tools\apache-maven-3.9.9\bin\mvn "-Dmaven.repo.local=D:\tools\m2" spring-boot:run
-```
-
-Luego abre http://localhost:8080 en Chrome o Edge.
+Ojo con el `.gitignore`: `config/`, `data/` y `models/` se ignoran **solo en la raíz** (`/config/`). Sin la
+barra inicial también se ignoraría el paquete de código `src/main/java/mx/vozpagos/config/` y el proyecto no
+compilaría en un clon.
 
 ## Verificación de voz real (activa)
 

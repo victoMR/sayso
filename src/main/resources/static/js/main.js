@@ -57,10 +57,10 @@ function refreshSeal() {
 // Las cuatro secciones. Cobrar es lo del momento, con el cliente enfrente; Cuentas, lo que queda abierto;
 // Negocio, la tienda, el equipo y las ventas. Fuera de Enviar, la conversación es la del negocio.
 const SECTIONS = {
-  send:   { tab: 'tabSend',   view: 'sendView',   mic: 'Toca para hablar',              hint: 'O escribe aquí…' },
-  charge: { tab: 'tabCharge', view: 'chargeView', mic: 'Toca y di cuánto cobrar',       hint: 'O escribe: cobra 150 por tacos' },
-  books:  { tab: 'tabBooks',  view: 'booksView',  mic: 'Toca y di a quién le apuntas',  hint: 'O escribe: apúntale 80 a doña Mari' },
-  biz:    { tab: 'tabBiz',    view: 'bizView',    mic: 'Toca y pregunta por tu negocio', hint: 'O escribe: ¿cuánto vendí hoy?' }
+  send:   { tab: 'tabSend',   view: 'sendView',   guide: 'enviar',  mic: 'Toca para hablar',              hint: 'O escribe aquí…' },
+  charge: { tab: 'tabCharge', view: 'chargeView', guide: 'cobrar',  mic: 'Toca y di cuánto cobrar',       hint: 'O escribe: cobra 150 por tacos' },
+  books:  { tab: 'tabBooks',  view: 'booksView',  guide: 'cuentas', mic: 'Toca y di a quién le apuntas',  hint: 'O escribe: apúntale 80 a doña Mari' },
+  biz:    { tab: 'tabBiz',    view: 'bizView',    guide: 'negocio', mic: 'Toca y pregunta por tu negocio', hint: 'O escribe: ¿cuánto vendí hoy?' }
 };
 
 /** true si ese elemento está a la vista (su sección y su pestaña están abiertas). */
@@ -321,6 +321,8 @@ function setSection(section) {
   }
   document.querySelector('.segmented').style.setProperty('--at', names.indexOf(section));
   $('textInput').placeholder = SECTIONS[section].hint;
+  // La ayuda abre la guía en el capítulo de esta sección.
+  $('helpLink').href = `guia.html#${SECTIONS[section].guide}`;
   if (!state.busy) { refreshSeal(); }
   if (state.sessionId) { refreshVisible(); }
 }
@@ -389,6 +391,7 @@ async function start() {
     $('welcome').hidden = true;
     $('main').hidden = false;
     $('settingsBtn').hidden = false;
+    $('helpLink').hidden = false;
     // Instalada como app abre directo en Cobrar: es lo que se usa en el mostrador. Si no, donde diga Ajustes.
     setSection(new URLSearchParams(location.search).get('modo') === 'cobrar' ? 'charge' : homeSection());
     if (state.status.voiceMode !== 'onnx') {

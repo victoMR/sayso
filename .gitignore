@@ -11,19 +11,21 @@ target/
 .settings/
 
 # Modelos y datos biométricos: nunca al repositorio
-models/*
-!models/.gitkeep
-data/raw/
-data/processed/
-data/enrollments/
+/models/*
+!/models/.gitkeep
+/data/raw/
+/data/processed/
+/data/enrollments/
 *.onnx
 *.wav
 
 # Credenciales
 .env
 application-local.properties
-data/tts/
-config/
+/data/tts/
+# Solo la carpeta config/ de la raiz (llaves locales). Con la barra inicial no se lleva
+# el paquete de codigo src/main/java/mx/vozpagos/config/.
+/config/
 
 # Agenda de cobros recurrentes (datos de la cuenta)
-data/agenda/
+/data/agenda/

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="description" content="Cómo se usa SaySo: cobrar con códigos de CoDi, tu tienda en un código, fiado, cooperachas, vendedores y envíos con tu voz. Con fotos y ejemplos.">
+<title>Cómo se usa · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/guia.css">
+<script type="module" src="js/guia.js"></script>
+</head>
+<body>
+<!-- Guía de uso: página fija, sin llamadas al servidor. Cada capítulo se llama igual que la sección
+     de la app que explica. Las frases en limón son cosas que se pueden decir en voz alta. -->
+<div class="guide">
+  <header class="guide-top">
+    <a class="brand" href="/" aria-label="SaySo, abrir la app">Say<b>So</b></a>
+    <a class="btn btn-primary btn-sm" href="/">Abrir la app</a>
+  </header>
+
+  <section class="guide-hero" aria-labelledby="heroTitle">
+    <div class="guide-hero-text">
+      <p class="guide-kicker">Guía de uso</p>
+      <h1 id="heroTitle">Lo dices, enseñas el código y <mark>te pagan.</mark></h1>
+      <p class="guide-lead">SaySo es una app para cobrar con códigos QR de CoDi. Tú dictas o tecleas cuánto; tu
+        cliente escanea con la app de su banco. Aquí está todo lo que hace, con fotos de cada pantalla y frases
+        de ejemplo.</p>
+    </div>
+    <ol class="trio" aria-label="Un cobro en tres pasos">
+      <li>
+        <span class="phone"><img src="img/guia/cobrar-monto.jpg" width="750" height="1624" alt="Pantalla Cobrar con $150.00 tecleados y el concepto tacos"></span>
+        <span class="trio-step">Di o teclea cuánto</span>
+      </li>
+      <li>
+        <span class="phone"><img src="img/guia/cobrar-codigo.jpg" width="750" height="1624" alt="Ticket oscuro con el código QR del cobro de $150.00, esperando pago"></span>
+        <span class="trio-step">Enseña el código</span>
+      </li>
+      <li>
+        <span class="phone"><img src="img/guia/cobrar-pagado.jpg" width="750" height="1624" alt="El mismo ticket en verde con una palomita: pagado"></span>
+        <span class="trio-step">Se pone verde al pagar</span>
+      </li>
+    </ol>
+  </section>
+
+  <nav id="guideIndex" class="guide-index" aria-label="Capítulos de la guía">
+    <a href="#que-es">Qué es</a>
+    <a href="#cobrar">Cobrar</a>
+    <a href="#tienda">Tu tienda</a>
+    <a href="#cuentas">Cuentas</a>
+    <a href="#negocio">Negocio</a>
+    <a href="#enviar">Enviar</a>
+    <a href="#ajustes">Ajustes</a>
+    <a href="#dudas">Dudas</a>
+    <a href="#correrla">Correrla</a>
+  </nav>
+
+  <main>
+    <!-- ============ QUÉ ES ============ -->
+    <section id="que-es" class="chapter">
+      <header class="chapter-head">
+        <h2>Qué es SaySo</h2>
+        <p class="chapter-lead">Una terminal de cobro que cabe en tu teléfono y se maneja hablando.</p>
+      </header>
+      <ul class="facts">
+        <li>
+          <h3>Cobras con un código</h3>
+          <p>SaySo genera el código QR de CoDi. Quien paga lo escanea con la app de su banco: no instala
+            nada y tú no necesitas terminal.</p>
+        </li>
+        <li>
+          <h3>Lo dices o lo tocas</h3>
+          <p>Casi todo se puede decir en voz alta: «cobra 150 pesos por tacos». Si no puedes hablar, cada
+            cosa tiene su botón y también se puede escribir.</p>
+        </li>
+        <li>
+          <h3>Lleva tu negocio</h3>
+          <p>Productos, pedidos, fiado, cooperachas, vendedores, sellos de cliente frecuente y el corte
+            del día, en el mismo lugar donde cobras.</p>
+        </li>
+        <li>
+          <h3>Tu voz es la llave</h3>
+          <p>Para enviar dinero, la app te pide confirmarlo con tu voz. La IA propone, las reglas
+            deciden y tu voz autoriza.</p>
+        </li>
+      </ul>
+      <p class="guide-note"><span class="chip chip-warn">Demostración</span> Mientras el ticket diga «Código de
+        demostración», no se mueve dinero: el pago se simula con el botón «Simular pago del cliente». Así
+        puedes practicar todo lo de esta guía sin riesgo.</p>
+    </section>
+
+    <!-- ============ COBRAR ============ -->
+    <section id="cobrar" class="chapter">
+      <header class="chapter-head">
+        <p class="chapter-where">Sección <b>Cobrar</b></p>
+        <h2>Cobrar</h2>
+        <p class="chapter-lead">Para cobrarle a quien tienes enfrente: un monto, varios productos o una cuenta
+          entre varios.</p>
+      </header>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Cobrar un monto</h3>
+          <ol class="pasos">
+            <li>Entra a <b>Cobrar</b> y quédate en <b>Monto</b>.</li>
+            <li>Teclea cuánto y, si quieres, el concepto.</li>
+            <li>Toca <b>Generar cobro</b> y enseña el código.</li>
+            <li>Cuando tu cliente paga, el ticket se pone verde y el dinero aparece en tu saldo.</li>
+          </ol>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Cobra 150 pesos por tacos</li>
+              <li>Mándale un link de 300 pesos por clases</li>
+              <li>Cóbrale 150 pesos al 55 1234 5678</li>
+            </ul>
+          </div>
+          <p class="case-tip"><b>¿Te pagó en efectivo?</b> Toca «Me pagó en efectivo: solo anótalo» o di «vendí
+            80 pesos en efectivo por tacos». No sale ningún código: solo entra a tu corte del día.</p>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-monto.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-monto.jpg" width="750" height="1624" loading="lazy" alt="Cobrar, pestaña Monto: $150.00, concepto tacos y el teclado numérico"></a>
+            <figcaption><span class="who">Tú</span> Tecleas el monto y el concepto.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-codigo.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-codigo.jpg" width="750" height="1624" loading="lazy" alt="Ticket del cobro de $150.00 con su código QR y el aviso Esperando pago"></a>
+            <figcaption><span class="who">Tú</span> Enseñas este código; dice cuánto falta para que venza.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-pagado.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-pagado.jpg" width="750" height="1624" loading="lazy" alt="Ticket verde: pagado, $150.00, Tacos, con el botón Compartir comprobante"></a>
+            <figcaption><span class="who">Tú</span> Pagado. Puedes compartir el comprobante.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Cobrar por productos</h3>
+          <ol class="pasos">
+            <li>En <b>Cobrar</b>, abre <b>Productos</b>.</li>
+            <li>Toca lo que lleva tu cliente: el número de la esquina dice cuántos van.</li>
+            <li>Toca <b>Generar cobro</b>: sale un solo código por todo.</li>
+          </ol>
+          <p>Con <b>Editar catálogo</b> agregas o quitas productos. Si escribes cuántos tienes, cada venta
+            pagada los descuenta y, al acabarse, tu tienda lo marca agotado.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Cobra dos cafés y un pan dulce</li>
+              <li>Agrega el producto café a 35 pesos</li>
+              <li>Vendí dos tortas en efectivo</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-productos.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-productos.jpg" width="750" height="1624" loading="lazy" alt="Cobrar, pestaña Productos: dos cafés y un pan dulce elegidos, total $88.00"></a>
+            <figcaption><span class="who">Tú</span> Dos cafés y un pan: $88.00 en un solo cobro.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Dividir la cuenta</h3>
+          <ol class="pasos">
+            <li>En <b>Cobrar</b>, abre <b>Dividir</b>.</li>
+            <li>Escribe el total, cuántos fueron y la propina.</li>
+            <li>Ponle nombre a cada quien. Si a alguien le toca menos, cambia su parte y el resto se reparte solo.</li>
+            <li>Toca <b>Crear cuenta y link</b> y mándalo al grupo: cada quien paga su parte desde su teléfono.</li>
+          </ol>
+          <p>En tu pantalla ves quién ya pagó y quién falta.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Divide 400 pesos entre 4 con 10 por ciento de propina contándome</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-dividir.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-dividir.jpg" width="750" height="1624" loading="lazy" alt="Dividir: total 400, cuatro personas, 10 % de propina y la parte de Ana, Beto y Caro"></a>
+            <figcaption><span class="who">Tú</span> $440.00 entre cuatro: $110.00 por persona.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-dividir-link.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-dividir-link.jpg" width="750" height="1624" loading="lazy" alt="Cuenta de $440.00 con un código y un link para todos; faltan Ana, Beto y Caro"></a>
+            <figcaption><span class="who">Tú</span> Un link para todos y la lista de quién falta.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ TU TIENDA ============ -->
+    <section id="tienda" class="chapter">
+      <header class="chapter-head">
+        <p class="chapter-where">Sección <b>Negocio</b> → <b>Tienda</b></p>
+        <h2>Tu tienda en un código</h2>
+        <p class="chapter-lead">Un código impreso en tu puesto. Tu cliente lo escanea, elige lo que lleva y
+          paga solo, sin que dejes de atender.</p>
+      </header>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Pon tu código a la vista</h3>
+          <ol class="pasos">
+            <li>Agrega tus productos en <b>Cobrar</b> → <b>Productos</b>.</li>
+            <li>Ve a <b>Negocio</b> → <b>Tienda</b>: ahí está tu código. No vence.</li>
+            <li>Con <b>Imprimir códigos</b> sale la hoja para pegar en el mostrador. También puedes imprimir
+              un código por mesa: el pedido llega marcado «Mesa 4».</li>
+            <li>Cuando no atiendes, toca <b>Cerrar tienda</b>: el menú se sigue viendo, pero nadie puede pagar.</li>
+          </ol>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Cierra la tienda</li>
+              <li>Abre la tienda</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/negocio-tienda.jpg" target="_blank" rel="noopener"><img src="img/guia/negocio-tienda.jpg" width="750" height="1624" loading="lazy" alt="Negocio, pestaña Tienda: el código QR de la tienda con los botones Cerrar tienda, Copiar link, Compartir e Imprimir códigos"></a>
+            <figcaption><span class="who">Tú</span> El código de tu tienda y sus botones.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case case-wide">
+        <div class="case-text">
+          <h3>Lo que ve tu cliente</h3>
+          <p>Escanea con la cámara de su teléfono y se abre tu tienda en su navegador. Elige lo que lleva, dice
+            a nombre de quién y, si quiere, deja una nota («sin cebolla»). Paga con CoDi desde la app de su
+            banco y se queda con su número de pedido.</p>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-tienda.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-tienda.jpg" width="750" height="1624" loading="lazy" alt="Tienda en el teléfono del cliente: Mesa 4, te atiende Luis, tarjeta de sellos y lista de productos"></a>
+            <figcaption><span class="who who-other">Tu cliente</span> Abre tu tienda y elige.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-tienda-nota.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-tienda-nota.jpg" width="750" height="1624" loading="lazy" alt="Más abajo en la tienda: a nombre de Ana, nota sin cebolla, propina y el botón Pagar $90.00 con CoDi"></a>
+            <figcaption><span class="who who-other">Tu cliente</span> Pone su nombre y una nota.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-codigo.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-codigo.jpg" width="750" height="1624" loading="lazy" alt="El cobro de $90.00 por torta y agua de jamaica, con su código, esperando pago"></a>
+            <figcaption><span class="who who-other">Tu cliente</span> Paga desde la app de su banco.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-pagado.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-pagado.jpg" width="750" height="1624" loading="lazy" alt="Pantalla verde: Pedido 5, a nombre de Ana, Mesa 4, $90.00 pagados y un sello ganado"></a>
+            <figcaption><span class="who who-other">Tu cliente</span> Recibe su número de pedido.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Entrega los pedidos</h3>
+          <ol class="pasos">
+            <li>Cada pedido pagado aparece arriba en <b>Cobrar</b>, con su número, la mesa, el nombre y la nota.</li>
+            <li>Toca <b>Listo</b> cuando esté: a tu cliente le sale «Tu pedido está listo» en su pantalla.</li>
+            <li>Toca <b>Entregado</b> y sale de la fila.</li>
+          </ol>
+          <p>El aviso de «listo» solo llega si tu cliente dejó abierta la página de su pedido. Para eso está el
+            número: siempre puedes vocearlo.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>¿Qué pedidos tengo?</li>
+              <li>El pedido 6 está listo</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cobrar-pedidos.jpg" target="_blank" rel="noopener"><img src="img/guia/cobrar-pedidos.jpg" width="750" height="1624" loading="lazy" alt="Pedidos por entregar: el 5 de Mesa 4, Ana, sin cebolla; y el 6 de Mesa 2, Pepe, para llevar"></a>
+            <figcaption><span class="who">Tú</span> Dos pedidos pagados, con mesa y nota.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-listo.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-listo.jpg" width="750" height="1624" loading="lazy" alt="En el teléfono del cliente: Tu pedido 6 está listo, para Mesa 2"></a>
+            <figcaption><span class="who who-other">Tu cliente</span> Se entera sin que le grites.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ CUENTAS ============ -->
+    <section id="cuentas" class="chapter">
+      <header class="chapter-head">
+        <p class="chapter-where">Sección <b>Cuentas</b></p>
+        <h2>Cuentas</h2>
+        <p class="chapter-lead">Lo que queda abierto: lo que te deben, lo que se junta entre varios y lo que te
+          apartan con anticipo.</p>
+      </header>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Fiado</h3>
+          <ol class="pasos">
+            <li>En <b>Cuentas</b> → <b>Fiado</b>, escribe quién y cuánto, y toca <b>Apuntar</b>.</li>
+            <li><b>Cobrar</b> saca un código por todo lo que debe. <b>Abono</b>, por una parte.</li>
+            <li><b>Mandar su cuenta</b> te da un link para que la vea y la pague desde su teléfono. Tú se lo mandas por donde quieras.</li>
+            <li>Cuando paga, su cuenta baja sola. Si te pagó por fuera, toca <b>Ya pagó</b>.</li>
+          </ol>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Apúntale 80 pesos a doña Mari</li>
+              <li>Doña Mari me abonó 10</li>
+              <li>Mándale su cuenta a doña Mari</li>
+              <li>¿Quién no me ha pagado?</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cuentas-fiado.jpg" target="_blank" rel="noopener"><img src="img/guia/cuentas-fiado.jpg" width="750" height="1624" loading="lazy" alt="Cuentas, pestaña Fiado: te deben $125.00; doña Mari $80.00 y don Beto $45.00, cada uno con Cobrar, Abono, Mandar su cuenta y Ya pagó"></a>
+            <figcaption><span class="who">Tú</span> Tu libreta: quién debe y cuánto.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-debe.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-debe.jpg" width="750" height="1624" loading="lazy" alt="Cuenta de Doña Mari: $80.00 por pagar, con las opciones Todo o Abono una parte"></a>
+            <figcaption><span class="who who-other">Quien te debe</span> Ve su cuenta y paga todo o abona.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Cooperacha</h3>
+          <ol class="pasos">
+            <li>En <b>Cuentas</b> → <b>Cooperacha</b>, escribe para qué es y la meta.</li>
+            <li>Toca <b>Abrir cooperacha</b> y comparte el link o el código.</li>
+            <li>Cada quien pone lo que quiera. Todos ven cuánto va y cuánto falta.</li>
+          </ol>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Junta 1,500 pesos para el regalo de Ana</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cuentas-cooperacha.jpg" target="_blank" rel="noopener"><img src="img/guia/cuentas-cooperacha.jpg" width="750" height="1624" loading="lazy" alt="Cuentas, pestaña Cooperacha: Regalo de la maestra, $750.00 de $1,500.00, con tres aportaciones"></a>
+            <figcaption><span class="who">Tú</span> Ves quién ya aportó.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/cliente-coopera.jpg" target="_blank" rel="noopener"><img src="img/guia/cliente-coopera.jpg" width="750" height="1624" loading="lazy" alt="Página de la cooperacha: faltan $750.00, montos sugeridos y el botón Aportar $100.00 con CoDi"></a>
+            <figcaption><span class="who who-other">Quien coopera</span> Elige con cuánto le entra.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Anticipo</h3>
+          <p>Para apartar algo con un monto fijo: un corte de cabello, un pastel, un lugar. Escribe qué se
+            aparta y de cuánto es el anticipo, y comparte el link. Quien aparta deja su nombre y paga; tú ves
+            la lista de quién apartó.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Abre un anticipo de 100 pesos para corte de cabello</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/cuentas-anticipo.jpg" target="_blank" rel="noopener"><img src="img/guia/cuentas-anticipo.jpg" width="750" height="1624" loading="lazy" alt="Cuentas, pestaña Anticipo: Corte de cabello, $100.00 de anticipo, una persona apartó: Ana, sábado a las 5"></a>
+            <figcaption><span class="who">Tú</span> Ana ya apartó su corte del sábado.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ NEGOCIO ============ -->
+    <section id="negocio" class="chapter">
+      <header class="chapter-head">
+        <p class="chapter-where">Sección <b>Negocio</b></p>
+        <h2>Negocio</h2>
+        <p class="chapter-lead">Lo que dejas listo una vez y lo que revisas al cerrar: vendedores, sellos y
+          ventas.</p>
+      </header>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Un código por vendedor</h3>
+          <ol class="pasos">
+            <li>En <b>Negocio</b> → <b>Vendedores</b>, escribe su nombre y toca <b>Agregar</b>.</li>
+            <li>Cada vendedor tiene su propio código de tu tienda. El dinero llega a tu cuenta y aquí ves cuánto vendió cada quien.</li>
+            <li><b>Su pantalla</b> copia un link solo para esa persona: ahí ve al momento cuando le pagan y marca entregados sus pedidos.</li>
+          </ol>
+          <p>Su pantalla no enseña tu saldo ni las ventas de los demás.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>Ventas por vendedor</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/negocio-vendedores.jpg" target="_blank" rel="noopener"><img src="img/guia/negocio-vendedores.jpg" width="750" height="1624" loading="lazy" alt="Negocio, pestaña Vendedores: Luis lleva $373.00 en 4 ventas hoy, con su código a la vista"></a>
+            <figcaption><span class="who">Tú</span> Luis, lo que lleva hoy y su código.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/vendedor.jpg" target="_blank" rel="noopener"><img src="img/guia/vendedor.jpg" width="750" height="1624" loading="lazy" alt="Pantalla del vendedor Luis: Te pagaron $90.00, Mesa 4, Ana, pedido 5; total del día y sus ventas"></a>
+            <figcaption><span class="who who-other">Tu vendedor</span> «Te pagaron», sin pedir capturas.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Sellos de cliente frecuente</h3>
+          <p>En <b>Negocio</b> → <b>Sellos</b>, elige cuántos sellos hacen falta y cuál es el premio. Cada
+            compra pagada en tu tienda suma un sello en el teléfono de tu cliente; al juntarlos, canjea su
+            premio ahí mismo.</p>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/negocio-sellos.jpg" target="_blank" rel="noopener"><img src="img/guia/negocio-sellos.jpg" width="750" height="1624" loading="lazy" alt="Negocio, pestaña Sellos: tres sellos igual a un café gratis"></a>
+            <figcaption><span class="who">Tú</span> Tres sellos = un café gratis.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Ventas y corte del día</h3>
+          <p>En <b>Negocio</b> → <b>Ventas</b>, pregunta lo que quieras saber de tu día. El reporte junta lo
+            cobrado con CoDi y, aparte, lo que anotaste en efectivo. Con <b>Descargar hoy</b> o
+            <b>Descargar el mes</b> bajas una hoja para Excel, con una venta por renglón.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>¿Cuánto vendí hoy?</li>
+              <li>Cierra el día</li>
+              <li>¿Cuánto llevo en efectivo?</li>
+            </ul>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/negocio-ventas.jpg" target="_blank" rel="noopener"><img src="img/guia/negocio-ventas.jpg" width="750" height="1624" loading="lazy" alt="Negocio, pestaña Ventas: ventas de hoy con el total y el desglose por concepto"></a>
+            <figcaption><span class="who">Tú</span> Lo vendido hoy, por concepto.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ ENVIAR ============ -->
+    <section id="enviar" class="chapter">
+      <header class="chapter-head">
+        <p class="chapter-where">Sección <b>Enviar</b></p>
+        <h2>Enviar con tu voz</h2>
+        <p class="chapter-lead">Le pides el envío como a una persona. Solo sale si quien lo confirma eres tú.</p>
+      </header>
+
+      <article class="case">
+        <div class="case-text">
+          <h3>Mandar dinero</h3>
+          <ol class="pasos">
+            <li>Registra tu voz una sola vez: la app te pide leer tres frases.</li>
+            <li>Di a quién y cuánto. Si falta un dato, te lo pregunta.</li>
+            <li>La app te lee la operación y te muestra una frase con un código que solo sirve esta vez.</li>
+            <li>Toca el micrófono y dila en voz alta. Si es tu voz y el código coincide, se envía.</li>
+          </ol>
+          <p>Para detenerlo, di «cancelar». Si un envío se ve inusual, la app lo pone en
+            pausa y te pregunta antes de pedir tu voz.</p>
+          <div class="say">
+            <p class="say-label">Dilo así</p>
+            <ul>
+              <li>¿Cuál es mi saldo?</li>
+              <li>Transfiere 250 pesos a Juan Pérez</li>
+              <li>Mándale 100 pesos a mamá</li>
+            </ul>
+          </div>
+          <p class="case-tip"><b>Ojo:</b> los envíos de esta versión salen de una cuenta de práctica. CoDi
+            sirve para cobrar; por eso la parte que mueve dinero de verdad es Cobrar.</p>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/enviar.jpg" target="_blank" rel="noopener"><img src="img/guia/enviar.jpg" width="750" height="1624" loading="lazy" alt="Enviar: el asistente saluda, dice el saldo y recuerda un envío de cada semana"></a>
+            <figcaption><span class="who">Tú</span> Te saluda con tu saldo y lo que toca hoy.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/enviar-confirma.jpg" target="_blank" rel="noopener"><img src="img/guia/enviar-confirma.jpg" width="750" height="1624" loading="lazy" alt="Tarjeta Confirma con tu voz: envío de $250.00 a Juan Pérez, di confirmo, código 6 7 1 9"></a>
+            <figcaption><span class="who">Tú</span> La frase que tienes que decir tú.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ AJUSTES ============ -->
+    <section id="ajustes" class="chapter">
+      <header class="chapter-head">
+        <p class="chapter-where">El botón de arriba a la derecha</p>
+        <h2>Ajustes</h2>
+        <p class="chapter-lead">Lo que eliges una vez y ya no estorba al cobrar.</p>
+      </header>
+
+      <article class="case">
+        <div class="case-text">
+          <dl class="settings-list">
+            <dt>Voz del asistente</dt>
+            <dd>Apaga que lea las respuestas en voz alta. Todo se sigue viendo en pantalla.</dd>
+            <dt>Tu voz</dt>
+            <dd>Regístrala, vuelve a registrarla o bórrala. Sin ella puedes cobrar, pero no enviar.</dd>
+            <dt>Al abrir la app</dt>
+            <dd>Elige si empieza en Enviar o en Cobrar.</dd>
+            <dt>Modo mostrador</dt>
+            <dd>Pantalla completa para dejar el teléfono en el mostrador: anuncia cada pago en voz alta y
+              lleva la cuenta del día.</dd>
+            <dt>SaySo como app</dt>
+            <dd>Instálala para que quede en tu pantalla de inicio y abra directo.</dd>
+            <dt>Cómo está funcionando</dt>
+            <dd>Al final te dice si los cobros son reales o de demostración y si la verificación de voz
+              es la real.</dd>
+          </dl>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <a class="phone" href="img/guia/ajustes.jpg" target="_blank" rel="noopener"><img src="img/guia/ajustes.jpg" width="750" height="1624" loading="lazy" alt="Hoja de Ajustes: voz del asistente, tu voz para autorizar envíos, al abrir la app, modo mostrador y SaySo como app"></a>
+            <figcaption><span class="who">Tú</span> Todo lo que se configura, en una hoja.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ DUDAS ============ -->
+    <section id="dudas" class="chapter">
+      <header class="chapter-head">
+        <h2>Dudas rápidas</h2>
+      </header>
+      <div class="faq">
+        <details>
+          <summary>¿Mis clientes tienen que instalar SaySo?</summary>
+          <p>No. Los códigos de cobro se escanean con la app de su banco. El código de tu tienda, los links de
+            cuenta, de cooperacha y de anticipo se abren en el navegador de su teléfono.</p>
+        </details>
+        <details>
+          <summary>¿Qué es CoDi?</summary>
+          <p>Cobro Digital: el sistema del Banco de México para cobrar y pagar con códigos QR desde la app
+            del banco. SaySo genera esos códigos con la API de Pey.</p>
+        </details>
+        <details>
+          <summary>¿Se mueve dinero de verdad?</summary>
+          <p>Depende de cómo esté encendida. En demostración, no: los códigos son de práctica y el pago se
+            simula con un botón. Con las llaves de Pey conectadas, cada cobro es un cobro real de CoDi. El
+            final de Ajustes te dice en cuál estás.</p>
+        </details>
+        <details>
+          <summary>¿Y si no puedo o no quiero hablar?</summary>
+          <p>Todo tiene botón, y en la caja de abajo puedes escribir lo mismo que dirías. La voz solo es
+            obligatoria para confirmar un envío.</p>
+        </details>
+        <details>
+          <summary>¿Dónde queda mi voz?</summary>
+          <p>Se guarda una huella de tu voz, cifrada, en el equipo donde corre SaySo. La borras cuando
+            quieras en Ajustes → «Borrar mi voz».</p>
+        </details>
+        <details>
+          <summary>¿Qué no hace SaySo?</summary>
+          <p>No manda mensajes por ti: los links los compartes tú, a quien quieras. No cobra a nombre de
+            otra persona. No pide ni guarda datos de tarjetas. Y nada se marca como pagado desde la página
+            de quien paga: solo cuando el banco lo confirma.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ CORRERLA ============ -->
+    <section id="correrla" class="chapter">
+      <header class="chapter-head">
+        <h2>Correrla en tu computadora</h2>
+        <p class="chapter-lead">SaySo es un servidor pequeño que abres en el navegador. Necesitas Java 17 o más
+          nuevo y Maven.</p>
+      </header>
+      <ol class="pasos run-steps">
+        <li>
+          <p>Abre una terminal en la carpeta del proyecto y arráncala en modo de práctica:</p>
+          <pre><code>mvn spring-boot:run "-Dspring-boot.run.arguments=--vozpagos.voice.mode=fake"</code></pre>
+        </li>
+        <li>
+          <p>Cuando la terminal diga que ya inició, abre esta dirección en Chrome o Edge y permite el micrófono:</p>
+          <pre><code>http://localhost:8080</code></pre>
+        </li>
+        <li>
+          <p>Toca <b>Empezar</b>. Para cerrarla, vuelve a la terminal y presiona <kbd>Ctrl</kbd> + <kbd>C</kbd>.</p>
+        </li>
+      </ol>
+      <p class="guide-note">Así arranca con voz simulada y cobros de demostración. La verificación de voz real
+        (hay que bajar un modelo aparte), los cobros reales con Pey y cómo publicarla están paso a paso en el
+        archivo <b>README.md</b> del proyecto.</p>
+    </section>
+  </main>
+
+  <footer class="guide-foot">
+    <p class="guide-creed"><span>La IA</span> propone · <span>Las reglas</span> deciden · <span>Tu voz</span> <mark>autoriza</mark></p>
+    <a class="btn btn-primary" href="/">Abrir la app</a>
+  </footer>
+</div>
+</body>
+</html>
