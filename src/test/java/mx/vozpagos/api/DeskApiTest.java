@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * El día a día del negocio: pedidos por entregar, existencias, vendedores, sellos, anticipos, abonos y la
  * hoja de ventas. Corre con código de acceso: lo del negocio no se ve desde la tienda pública.
  */
+// Servidor propio para esta clase: lo que deja una clase de prueba no debe verlo la siguiente.
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(properties = {"vozpagos.voice.mode=fake", "vozpagos.recurring.file=", "vozpagos.gateway.file=",
         "vozpagos.voice.store.dir=", "vozpagos.audit.file=", "vozpagos.lockout.file=", "vozpagos.ai.mode=reglas",
         "vozpagos.catalog.file=", "vozpagos.bills.file=", "vozpagos.tabs.file=", "vozpagos.pools.file=",

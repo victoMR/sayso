@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * Libreta de fiado, cooperachas, comprobantes para quien paga y pedido dictado. Corre con código de acceso:
  * la libreta nunca se ve desde fuera y la página de una cooperacha solo deja aportar.
  */
+// Servidor propio para esta clase: lo que deja una clase de prueba no debe verlo la siguiente.
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(properties = {"vozpagos.voice.mode=fake", "vozpagos.recurring.file=", "vozpagos.gateway.file=",
         "vozpagos.voice.store.dir=", "vozpagos.audit.file=", "vozpagos.lockout.file=", "vozpagos.ai.mode=reglas",
         "vozpagos.catalog.file=", "vozpagos.bills.file=", "vozpagos.tabs.file=", "vozpagos.pools.file=", "vozpagos.orders.file=", "vozpagos.sellers.file=", "vozpagos.loyalty.file=", "vozpagos.cash.file=",
@@ -141,8 +143,10 @@ class BooksApiTest {
         // A quien abrió la cooperacha le llega el aviso, y puede cerrarla.
         mvc.perform(in(get("/api/sessions/" + sid + "/insight"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.kind").value("PAYMENT_RECEIVED"));
+        // La lista que regresa ya no trae esta cooperacha. No se cuenta el total: otras clases de prueba
+        // comparten el mismo servidor y pueden haber dejado abiertas las suyas.
         mvc.perform(in(delete("/api/sessions/" + sid + "/pools/" + token))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$[?(@.token == '" + token + "')]").isEmpty());
         mvc.perform(get("/api/pool/" + token)).andExpect(status().isNotFound());
     }
 
