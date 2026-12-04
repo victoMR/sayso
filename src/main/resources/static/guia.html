@@ -20,6 +20,7 @@
 <div class="guide">
   <header class="guide-top">
     <a class="brand" href="/" aria-label="SaySo, abrir la app">Say<b>So</b></a>
+    <a class="guide-about" href="conoce.html">Qué es SaySo</a>
     <a class="btn btn-primary btn-sm" href="/">Abrir la app</a>
   </header>
 
@@ -54,7 +55,7 @@
     <a href="#cuentas">Cuentas</a>
     <a href="#negocio">Negocio</a>
     <a href="#enviar">Enviar</a>
-    <a href="#ajustes">Ajustes</a>
+    <a href="#ajustes">Cuenta y Ajustes</a>
     <a href="#dudas">Dudas</a>
     <a href="#correrla">Correrla</a>
   </nav>
@@ -500,33 +501,40 @@
     <section id="ajustes" class="chapter">
       <header class="chapter-head">
         <p class="chapter-where">El botón de arriba a la derecha</p>
-        <h2>Ajustes</h2>
-        <p class="chapter-lead">Lo que eliges una vez y ya no estorba al cobrar.</p>
+        <h2>Tu cuenta y Ajustes</h2>
+        <p class="chapter-lead">Entras con tu correo y tu contraseña. Lo demás lo eliges una vez y ya no
+          estorba al cobrar.</p>
       </header>
 
       <article class="case">
         <div class="case-text">
           <dl class="settings-list">
-            <dt>Voz del asistente</dt>
-            <dd>Apaga que lea las respuestas en voz alta. Todo se sigue viendo en pantalla.</dd>
+            <dt>Tu cuenta</dt>
+            <dd>La primera vez creas tu cuenta con nombre, correo y contraseña (8 caracteres o más, con una
+              letra y un número). En Ajustes ves con qué cuenta entraste y cierras sesión.</dd>
             <dt>Tu voz</dt>
-            <dd>Regístrala, vuelve a registrarla o bórrala. Sin ella puedes cobrar, pero no enviar.</dd>
-            <dt>Al abrir la app</dt>
-            <dd>Elige si empieza en Enviar o en Cobrar.</dd>
+            <dd>Regístrala, cámbiala o bórrala. Sin ella puedes cobrar, pero no enviar.</dd>
+            <dt>Abrir en</dt>
+            <dd>Elige si la app empieza en Enviar o en Cobrar.</dd>
             <dt>Modo mostrador</dt>
             <dd>Pantalla completa para dejar el teléfono en el mostrador: anuncia cada pago en voz alta y
               lleva la cuenta del día.</dd>
-            <dt>SaySo como app</dt>
-            <dd>Instálala para que quede en tu pantalla de inicio y abra directo.</dd>
-            <dt>Cómo está funcionando</dt>
-            <dd>Al final te dice si los cobros son reales o de demostración y si la verificación de voz
-              es la real.</dd>
+            <dt>Instalar como app</dt>
+            <dd>Aparece cuando tu navegador lo permite: queda en tu pantalla de inicio y abre directo.</dd>
+            <dt>La última línea</dt>
+            <dd>Dice si los cobros son reales o de demostración y si la verificación de voz es la real.</dd>
           </dl>
+          <p class="case-tip"><b>¿Y silenciar al asistente?</b> Es la bocina de la barra de arriba. La guía es
+            el «?» de al lado. Por eso no están en Ajustes.</p>
         </div>
         <div class="shots">
           <figure class="shot">
-            <a class="phone" href="img/guia/ajustes.jpg" target="_blank" rel="noopener"><img src="img/guia/ajustes.jpg" width="750" height="1624" loading="lazy" alt="Hoja de Ajustes: voz del asistente, tu voz para autorizar envíos, al abrir la app, modo mostrador y SaySo como app"></a>
-            <figcaption><span class="who">Tú</span> Todo lo que se configura, en una hoja.</figcaption>
+            <a class="phone" href="img/guia/entrar.jpg" target="_blank" rel="noopener"><img src="img/guia/entrar.jpg" width="750" height="1624" loading="lazy" alt="Pantalla para crear cuenta: nombre, correo, contraseña con sus requisitos y repetir contraseña"></a>
+            <figcaption><span class="who">Tú</span> Crear cuenta: te dice qué corregir junto a cada campo.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a class="phone" href="img/guia/ajustes.jpg" target="_blank" rel="noopener"><img src="img/guia/ajustes.jpg" width="750" height="1624" loading="lazy" alt="Hoja de Ajustes: tu cuenta, tu voz, abrir en, modo mostrador e instalar como app, una fila por cosa"></a>
+            <figcaption><span class="who">Tú</span> Una fila por cosa.</figcaption>
           </figure>
         </div>
       </article>
@@ -560,9 +568,15 @@
             obligatoria para confirmar un envío.</p>
         </details>
         <details>
+          <summary>¿Para qué es la cuenta?</summary>
+          <p>Es la llave de la app: sin entrar, nadie puede generar cobros ni ver tus cuentas. Tus clientes
+            no necesitan cuenta para pagar. En esta demostración todas las cuentas ven el mismo negocio de
+            prueba, y todavía no hay recuperación de contraseña por correo.</p>
+        </details>
+        <details>
           <summary>¿Dónde queda mi voz?</summary>
           <p>Se guarda una huella de tu voz, cifrada, en el equipo donde corre SaySo. La borras cuando
-            quieras en Ajustes → «Borrar mi voz».</p>
+            quieras en Ajustes → Tu voz → «Borrar».</p>
         </details>
         <details>
           <summary>¿Qué no hace SaySo?</summary>
@@ -590,7 +604,9 @@
           <pre><code>http://localhost:8080</code></pre>
         </li>
         <li>
-          <p>Toca <b>Empezar</b>. Para cerrarla, vuelve a la terminal y presiona <kbd>Ctrl</kbd> + <kbd>C</kbd>.</p>
+          <p>La primera vez verás la presentación: toca <b>Crear cuenta</b> y pon tu nombre, correo y
+            contraseña. Ya dentro, toca <b>Empezar</b>. Para cerrarla, vuelve a la terminal y presiona
+            <kbd>Ctrl</kbd> + <kbd>C</kbd>.</p>
         </li>
       </ol>
       <p class="guide-note">Así arranca con voz simulada y cobros de demostración. La verificación de voz real

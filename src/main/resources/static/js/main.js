@@ -17,6 +17,15 @@ import { createDesk } from './views/desk.js';
 import { createTeam } from './views/team.js';
 import { createCash } from './views/cash.js';
 import { createSettings, homeSection } from './views/settings.js';
+import { requireAccount, signOut } from './account.js';
+
+// Antes que nada: si hay que entrar con cuenta y nadie ha entrado, esta página manda a la puerta.
+const account = await requireAccount();
+document.documentElement.removeAttribute('data-auth');
+if (account) {
+  $('welcomeHello').textContent = `Hola, ${account.name.split(' ')[0]}.`;
+  $('welcomeHello').hidden = false;
+}
 
 const RECORD_SECONDS_NO_STT = 5;
 
@@ -573,7 +582,8 @@ $('installBtn').addEventListener('click', installApp);
 // ------------------------------------------------------------------ ajustes
 createSettings({
   status: () => state.status,
-  onMute: syncMute,
+  account: () => account,
+  onSignOut: signOut,
   onEnroll: () => enrollment && enrollment.open(),
   onForgotten: () => {
     state.status.enrolled = false;

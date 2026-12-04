@@ -20,7 +20,8 @@ sin paso de compilación, servida por el mismo backend.
 
 **En este documento:** [Qué es](#qué-es) · [Cómo correrlo](#cómo-correrlo) ·
 [Cómo se usa, en fotos](#cómo-se-usa-en-fotos) · [Arquitectura](#arquitectura) ·
-[CoDi con la API de Pey](#codi-con-la-api-de-pey) · [Demo pública](#demo-pública-despliegue) · [Pruebas](#pruebas)
+[Cuenta e inicio de sesión](#cuenta-e-inicio-de-sesión) · [CoDi con la API de Pey](#codi-con-la-api-de-pey) ·
+[Demo pública](#demo-pública-despliegue) · [Pruebas](#pruebas)
 
 ---
 
@@ -84,7 +85,9 @@ la etiqueta «Modo demo». Sirve para conocer la app, no para presentarla.
 
 ### 4. Primer recorrido (dos minutos)
 
-1. Toca **Empezar**. El asistente te saluda y te dice tu saldo de demostración.
+1. La primera vez verás la presentación (`conoce.html`): toca **Crear cuenta** y pon tu nombre, tu correo
+   y una contraseña de 8 caracteres o más, con una letra y un número. Ya dentro, toca **Empezar**: el
+   asistente te saluda y te dice tu saldo de demostración.
 2. Ve a **Cobrar**, teclea `150`, escribe «tacos» y toca **Generar cobro**. Sale el ticket con su código.
 3. Toca **Simular pago del cliente**: el ticket se pone verde y sube tu saldo.
 4. Ahora dilo (o escríbelo en la caja de abajo): «cobra dos cafés y un pan dulce», «apúntale 80 pesos a
@@ -93,7 +96,12 @@ la etiqueta «Modo demo». Sirve para conocer la app, no para presentarla.
    luego confirmar con una frase y un código.
 
 El botón **?** de arriba abre la guía con fotos en la sección que estés viendo. También está en
-<http://localhost:8080/guia.html>.
+<http://localhost:8080/guia.html>. La presentación del producto, con una muestra para decir o escribir una
+frase y ver el ticket que saldría, está en <http://localhost:8080/conoce.html>:
+
+<p align="center">
+  <img src="src/main/resources/static/img/guia/presentacion.jpg" width="720" alt="Presentación de SaySo: «Cobra hablando», con la consola para decir o escribir una frase y el ticket de muestra">
+</p>
 
 Contactos de demostración: Juan Pérez, Juan García, María Hernández (alias «mamá»), Luis Ramírez y Tienda
 Don Pepe.
@@ -227,7 +235,7 @@ Dilo así: «¿cuánto vendí hoy?» · «cierra el día» · «¿cuánto llevo 
   <tr>
     <td align="center"><b>Enviar</b><br>le hablas como a una persona</td>
     <td align="center"><b>Confirmar</b><br>tu voz y un código de un solo uso</td>
-    <td align="center"><b>Ajustes</b><br>voz, inicio, mostrador, instalar</td>
+    <td align="center"><b>Ajustes</b><br>cuenta, voz, inicio, mostrador</td>
   </tr>
 </table>
 
@@ -258,6 +266,9 @@ Cada pieza está detrás de una interfaz y se prueba por separado. Código en `s
 | `index.html` | Estructura: saldo, las cuatro secciones (Enviar, Cobrar, Cuentas, Negocio), reto de voz, terminal, hojas de registro de voz y de ajustes. |
 | `css/app.css` | Diseño «tinta y limón»: lienzo color hueso, tinta casi negra y un solo acento, el limón, que es de la voz. El ticket del cobro es la pieza más oscura para que el QR resalte. |
 | `guia.html`, `css/guia.css`, `js/guia.js` | La guía de uso: página fija, sin llamadas al servidor, con una foto de cada pantalla (`img/guia/`), pasos y frases de ejemplo. La abre el botón «?» en el capítulo de la sección actual. |
+| `conoce.html`, `css/conoce.css`, `js/conoce.js` | La presentación del producto: lo primero que ve quien todavía no entra. Portada con una consola para decir o escribir una frase y ver el ticket de muestra (se calcula en el navegador, no toca la API), y escenas que avanzan con el scroll: los tres tiempos del cobro, la tira del día a día y el principio «la IA propone, las reglas deciden, tu voz autoriza». Con «reducir movimiento» activado no hay animaciones y la tira se desliza a mano. |
+| `entrar.html`, `css/entrar.css`, `js/entrar.js` | Entrar y crear cuenta, con validación junto a cada campo (el servidor las repite todas). |
+| `js/account.js` | La cuenta en la app: a dónde mandar a quien no ha entrado (presentación la primera vez, «Entrar» después) y cerrar sesión. |
 | `js/main.js` | Arranque y orquestación: sesión, conversación, micrófono, pestañas. |
 | `js/api.js` | Único cliente HTTP del backend (errores como `ApiError` con mensaje en español). |
 | `js/audio.js` | Micrófono → WAV PCM 16 kHz mono + nivel de audio en vivo. |
@@ -267,7 +278,7 @@ Cada pieza está detrás de una interfaz y se prueba por separado. Código en `s
 | `js/views/challenge.js` | Tarjeta "confirma con tu voz": frase con código, tiempo restante, intentos. |
 | `js/views/enroll.js` | Registro de voz con consentimiento explícito y 3 muestras. |
 | `js/views/terminal.js` | Modo terminal punto de venta: teclado numérico, ticket del cobro, aviso de pago. |
-| `js/views/settings.js` | Ajustes: voz del asistente, registro de voz, en qué sección abre la app, modo mostrador, instalarla y cómo está funcionando. |
+| `js/views/settings.js` | Ajustes, una fila por cosa: la cuenta (y cerrar sesión), el registro de voz, en qué sección abre la app, el modo mostrador e instalarla, más una línea con qué es real y qué no. |
 
 **Cómo está repartida la pantalla.** Cada sección tiene pocas pestañas, para que quepan sin deslizar:
 
@@ -277,7 +288,7 @@ Cada pieza está detrás de una interfaz y se prueba por separado. Código en `s
 | **Cobrar** | Lo del momento, con el cliente enfrente. Arriba, los pedidos por entregar. | Monto · Productos · Dividir |
 | **Cuentas** | Lo que queda abierto. | Fiado · Cooperacha · Anticipo |
 | **Negocio** | La tienda y cómo va. | Tienda (código, abrir y cerrar, mesas) · Vendedores · Sellos · Ventas (reportes, preguntas de la caja, Excel) |
-| **Ajustes** (engrane) | Lo que se configura una vez. | Voz del asistente, registro de voz, sección de inicio, modo mostrador, instalar la app, guía de uso, estado |
+| **Ajustes** (engrane) | Lo que se configura una vez. | Cuenta y cerrar sesión, registro de voz, sección de inicio, modo mostrador, instalar la app (solo si se puede) y una línea de estado. Silenciar y la guía no se repiten ahí: ya tienen su botón arriba |
 | **Ayuda** («?») | Cómo se usa lo que estás viendo. | Abre `guia.html` en el capítulo de la sección actual |
 
 Un cobro siempre se enseña en Cobrar, se haya generado donde se haya generado (por ejemplo, desde Fiado), y
@@ -595,10 +606,12 @@ continuar». El escudo agrega fricción y un aviso, no una garantía.
    (Web Speech API) y el servidor la recibe como texto; el servidor **no comprueba** que el audio
    contenga realmente el código. Quien controle el cliente puede mandar una grabación vieja con el
    texto correcto. Para cerrarlo hay que transcribir en el servidor: está el gancho `SpeechTranscriber`.
-3. **No hay inicio de sesión.** Todas las sesiones son del usuario de demostración. En un banco la
-   identidad viene de la sesión autenticada de la app, y **registrar la voz exige autenticación
-   fuerte previa** (si no, cualquiera registra su propia voz). Aquí solo se impide sobrescribir una
-   voz ya registrada (`vozpagos.enrollment.allow-overwrite=false`).
+3. **La cuenta es una puerta, no una identidad.** Hay inicio de sesión con correo y contraseña
+   ([Cuenta e inicio de sesión](#cuenta-e-inicio-de-sesión)), pero todas las cuentas operan el mismo
+   usuario de demostración y comparten una sola huella de voz. En un banco la identidad viene de la sesión
+   autenticada de la app, y **registrar la voz exige autenticación fuerte previa** (si no, cualquiera con
+   cuenta registra su propia voz). Aquí solo se impide sobrescribir una voz ya registrada
+   (`vozpagos.enrollment.allow-overwrite=false`).
 4. **El umbral (0.45) no está calibrado.** Hay que medirlo con audios reales (tasa de falsos
    aceptados vs. falsos rechazados) con el modelo y el micrófono que se usen.
 5. Sesiones y operaciones pendientes viven **en memoria**: se pierden al reiniciar (la huella de voz y la bitácora sí se guardan; ver «Qué se guarda al reiniciar»).
@@ -812,16 +825,58 @@ Pey, el dictado con micrófono en la tienda, la vibración del aviso de «listo�
 el CSV en Excel y los códigos de vendedor, de mesa, de anticipo, la pantalla del vendedor y la cuenta de
 fiado desde otro teléfono (necesitan teléfono, impresora, la app publicada y la llave de producción).
 
+## Cuenta e inicio de sesión
+
+Para usar la app hay que entrar con una cuenta. Sin sesión, `/` manda a la presentación (`conoce.html`) la
+primera vez y a `entrar.html` después, y `/api/**` responde `401 {"error":…, "login":true}`.
+
+| Qué | Cómo |
+|---|---|
+| Crear cuenta | `POST /api/auth/register {name, email, password[, invite]}` |
+| Entrar | `POST /api/auth/login {email, password}` |
+| Salir | `POST /api/auth/logout` (también en Ajustes → «Cerrar sesión») |
+| Quién está dentro | `GET /api/auth/me` → `{required, inviteRequired, signedIn[, name, email]}` |
+
+- **Validaciones** (en el servidor; la página las repite para ahorrar el viaje): nombre de 2 a 60
+  caracteres; correo con forma de correo, hasta 120 caracteres, guardado en minúsculas; contraseña de 8 a 72
+  caracteres, con al menos una letra y un número, distinta del correo; un correo, una sola cuenta (`409`).
+  Cada error dice a qué campo corresponde (`"field":"email"`) y la página lo pinta junto a ese campo.
+- **Contraseñas.** No se guardan: se guarda su derivado PBKDF2-HMAC-SHA256 (600,000 vueltas, sal propia por
+  cuenta), en `data/agenda/usuarios.json` (`vozpagos.accounts.file`).
+- **Sesión.** Una ficha aleatoria de 256 bits en la cookie `sayso_sesion` (`HttpOnly`, `SameSite=Lax`,
+  `Secure` bajo HTTPS), válida 7 días. En el archivo se guarda su SHA-256, no la ficha, así que sobrevive a
+  un reinicio sin que el archivo sirva para entrar. Salir la invalida en el servidor.
+- **Intentos.** Entrar con datos equivocados responde siempre lo mismo, exista o no la cuenta, y hace el
+  mismo cálculo, para que el tiempo de respuesta no delate qué correos tienen cuenta. Cinco fallos seguidos con un correo desde una dirección lo pausan cinco minutos (`429`).
+- **Qué queda abierto.** La interfaz, `/api/status`, `/api/health`, `/api/auth/**`, el webhook de Pey y las
+  páginas que abre quien paga o un vendedor (`/api/store|bill|pool|tab|seller/**`): el cliente nunca
+  necesita cuenta.
+
+**Lo que no hace.** Es la puerta de la app, no una separación de datos: todas las cuentas ven el mismo
+negocio (un solo libro, una sola tienda, una sola huella de voz). No hay recuperación de contraseña ni
+verificación del correo (la app no manda mensajes), ni cambio de contraseña desde la interfaz. Si olvidas la
+tuya en tu computadora, crea otra cuenta o, con el servidor apagado, borra `data/agenda/usuarios.json`.
+`vozpagos.login.required=false` apaga el inicio de sesión (así corren las demás pruebas de la API).
+
+Pruebas: `AccountsTest`, `AuthApiTest`, `AuthInviteApiTest`. **Sin probar:** con usuarios reales, detrás de
+un proxy HTTPS (la cookie `Secure`) y con varias personas entrando a la vez.
+
 ## Demo pública (despliegue)
 
-La app no tiene inicio de sesión. Publicada tal cual, cualquiera podría generar cobros reales o mandar
-solicitudes de cobro a celulares ajenos. Por eso el despliegue público lleva un **código de acceso**:
+Publicada tal cual, cualquiera podría crearse una cuenta y generar cobros reales o mandar solicitudes de
+cobro a celulares ajenos. Por eso el despliegue público lleva además un **código de acceso**, que funciona
+como código de invitación:
 
-- Con `VOZPAGOS_ACCESS_CODE` definido, `/api/**` responde 401 hasta que el navegador entrega el código
-  (`POST /api/access`). Quedan abiertos la interfaz, `/api/status`, el webhook de Pey (que se protege con su
+- Con `VOZPAGOS_ACCESS_CODE` definido, crear una cuenta pide ese código (la pantalla lo llama «código de
+  invitación»). Quien ya entró con su cuenta no lo vuelve a escribir; el código solo, sin cuenta, no abre la
+  app. Quedan abiertos la interfaz, `/api/status`, `/api/auth/**`, el webhook de Pey (que se protege con su
   firma) y las páginas que abre quien paga o un vendedor, cada una con su propia clave en el link:
-  `/api/store/**`, `/api/bill/**`, `/api/pool/**`, `/api/tab/**` y `/api/seller/**`. Cinco códigos equivocados desde una dirección la pausan cinco minutos.
-- El código se entrega al jurado como «credenciales de prueba» (las reglas lo permiten para la Demo Pública).
+  `/api/store/**`, `/api/bill/**`, `/api/pool/**`, `/api/tab/**` y `/api/seller/**`. Cinco códigos
+  equivocados desde una dirección la pausan cinco minutos.
+- Con `vozpagos.login.required=false` vuelve el comportamiento anterior: `/api/**` responde 401 hasta que el
+  navegador entrega el código (`POST /api/access`).
+- El código se entrega al jurado como «credenciales de prueba» (las reglas lo permiten para la Demo Pública):
+  con él cada quien crea su cuenta.
 - El perfil `public` (`application-public.properties`) escucha en `0.0.0.0:$PORT`, confía en los encabezados
   del proxy HTTPS y **no arranca** sin código de acceso.
 
@@ -840,7 +895,7 @@ reiniciar. El micrófono del navegador exige HTTPS, así que la app debe quedar 
 HTTPS. Probado: el jar con el perfil `public` (no arranca sin código; con código responde y exige la
 cookie). **Sin probar:** la construcción de la imagen (Docker no estaba encendido en esta máquina).
 
-Pruebas: `AccessGateTest`.
+Pruebas: `AccessGateTest`, `AuthInviteApiTest`.
 
 ### Operación: salud, apagado, reintentos y CI
 
@@ -878,11 +933,13 @@ mvn test
   intentos, bloqueo, segundo factor, doble confirmación, auditoría.
 - `voice/AudioPipelineTest`: WAV, FFT, fbank y verificador falso.
 - `api/ApiSmokeTest`: arranca la aplicación y recorre lo básico de la API.
+- `accounts/AccountsTest`, `api/AuthApiTest`, `api/AuthInviteApiTest`: cuentas, validaciones, sesión que
+  caduca y se cierra, pausa por intentos fallidos y código de invitación.
 
 ## Fuera de alcance en este corte
 
 Envíos reales (la API de Pey solo cobra), segundo factor real, transcripción en servidor, anti-spoofing,
-inicio de sesión y despliegue público con HTTPS. Pruebas de la conexión con Pey: `PeyGatewayTest`,
+datos separados por cuenta, recuperación de contraseña y despliegue público con HTTPS. Pruebas de la conexión con Pey: `PeyGatewayTest`,
 `PeyApiTest`, `WebhookSignatureTest`, `PushChargeTest`, `LinkAndSplitTest`, `ReceiptAndCounterApiTest`.
 
 ## Carpetas

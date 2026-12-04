@@ -838,26 +838,24 @@ a.btn.btn-primary { color: var(--canvas); }
 .sheet.settings { gap: 0; padding-top: 18px; overflow-y: auto; }
 .settings-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
 .settings-msg { margin-bottom: 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--ink); color: var(--canvas); font-weight: 600; line-height: 1.35; }
-.settings-group { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); }
-.settings-group h3 { margin: 0; font: 700 18px/1.15 var(--f-display); letter-spacing: -.02em; }
-.settings-group p { font-size: 14.5px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
-.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
-.switch-row span { display: grid; gap: 2px; }
-.switch-row small { font-size: 14px; line-height: 1.35; color: var(--ink-2); }
-.switch-row input {
-  appearance: none; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 16px; background: var(--line);
-  position: relative; cursor: pointer; transition: background .2s;
+.set-list { margin: 0; padding: 0; list-style: none; }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+  min-height: 68px; padding: 14px 0; border-top: 1px solid var(--line);
 }
-.switch-row input::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;
-  background: #fff; box-shadow: var(--shadow-1); transition: transform .2s var(--ease);
-}
-.switch-row input:checked { background: var(--ink); }
-.switch-row input:checked::after { transform: translateX(20px); }
-.switch-row input:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
-.settings-status { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px 14px; margin: 0; font-size: 14.5px; line-height: 1.35; }
-.settings-status dt { color: var(--ink-2); }
-.settings-status dd { margin: 0; font-weight: 600; text-align: right; }
+.set-what { flex: 1 1 148px; min-width: 0; display: grid; gap: 1px; }
+.set-what b { font: 700 17.5px/1.2 var(--f-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.set-what small { font-size: 14px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; text-wrap: pretty; }
+.set-do { display: flex; flex-wrap: wrap; gap: 6px; }
+.set-row .chips button { min-height: 36px; font-size: 14px; }
+.set-status { padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.set-status b { color: var(--danger); font-weight: 600; }
+
+/* ---------- cuenta ---------- */
+/* La app no se enseña hasta saber si hay que entrar; si el guion no llega a correr, aparece sola. */
+html[data-auth="pending"] body { visibility: hidden; animation: auth-reveal 0s 4s forwards; }
+@keyframes auth-reveal { to { visibility: visible; } }
+.welcome-hello { font-weight: 600; color: var(--ink-2); margin-bottom: -6px; }
 
 @media (prefers-reduced-motion: reduce) {
   /* Sin desplazamientos ni giros; los cambios de color y opacidad se conservan, casi inmediatos. */

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<title>Entrar · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/entrar.css">
+<script type="module" src="js/entrar.js"></script>
+</head>
+<body class="door">
+
+<aside class="door-side" aria-hidden="true">
+  <p class="door-said"><span>«Cobra 150 pesos por tacos»</span></p>
+  <p class="door-creed">Lo dices, enseñas el código y te pagan.</p>
+  <div class="door-phone"><img src="img/guia/cobrar-codigo.jpg" width="750" height="1624" alt=""></div>
+</aside>
+
+<main class="door-main">
+  <header class="door-top">
+    <a class="brand" href="conoce.html" aria-label="SaySo: conoce la app">Say<b>So</b></a>
+    <a class="door-link" href="guia.html">Cómo se usa</a>
+  </header>
+
+  <div class="door-card">
+    <h1 id="doorTitle" class="door-title">Entra a tu cuenta</h1>
+
+    <div class="subtabs door-tabs" role="tablist" aria-label="Qué quieres hacer">
+      <button id="tabLogin" type="button" role="tab" aria-selected="true" aria-controls="doorForm">Entrar</button>
+      <button id="tabRegister" type="button" role="tab" aria-selected="false" aria-controls="doorForm">Crear cuenta</button>
+    </div>
+
+    <form id="doorForm" class="door-form" novalidate role="tabpanel" aria-labelledby="doorTitle">
+      <p id="formError" class="door-alert" role="alert" hidden></p>
+
+      <div class="door-field" data-only="register" hidden>
+        <label for="name">Tu nombre</label>
+        <input id="name" name="name" class="field" type="text" autocomplete="name" maxlength="60"
+               aria-describedby="nameError">
+        <p id="nameError" class="door-error" hidden></p>
+      </div>
+
+      <div class="door-field">
+        <label for="email">Correo</label>
+        <input id="email" name="email" class="field" type="email" inputmode="email" autocomplete="email"
+               autocapitalize="none" spellcheck="false" maxlength="120" placeholder="tu@correo.com"
+               aria-describedby="emailError">
+        <p id="emailError" class="door-error" hidden></p>
+      </div>
+
+      <div class="door-field">
+        <label for="password">Contraseña</label>
+        <div class="door-secret">
+          <input id="password" name="password" class="field" type="password" autocomplete="current-password"
+                 maxlength="72" aria-describedby="passwordError passwordRules">
+          <button id="showPassword" class="door-eye" type="button" aria-pressed="false">Mostrar</button>
+        </div>
+        <ul id="passwordRules" class="door-rules" data-only="register" hidden>
+          <li data-rule="length">8 caracteres o más</li>
+          <li data-rule="letter">Una letra</li>
+          <li data-rule="digit">Un número</li>
+        </ul>
+        <p id="passwordError" class="door-error" hidden></p>
+      </div>
+
+      <div class="door-field" data-only="register" hidden>
+        <label for="confirm">Repite la contraseña</label>
+        <input id="confirm" name="confirm" class="field" type="password" autocomplete="new-password"
+               maxlength="72" aria-describedby="confirmError">
+        <p id="confirmError" class="door-error" hidden></p>
+      </div>
+
+      <div id="inviteField" class="door-field" data-only="invite" hidden>
+        <label for="invite">Código de invitación</label>
+        <input id="invite" name="invite" class="field" type="text" autocomplete="off" autocapitalize="none"
+               spellcheck="false" maxlength="64" aria-describedby="inviteError inviteHint">
+        <p id="inviteHint" class="door-hint">Viene con la invitación a la demostración.</p>
+        <p id="inviteError" class="door-error" hidden></p>
+      </div>
+
+      <button id="submitBtn" class="btn btn-primary btn-block" type="submit">Entrar</button>
+    </form>
+
+    <p id="doorNote" class="fine"></p>
+  </div>
+
+  <footer class="door-foot">
+    <a href="conoce.html">Qué es SaySo</a>
+    <span>La IA propone, las reglas deciden, tu voz autoriza.</span>
+  </footer>
+</main>
+
+</body>
+</html>

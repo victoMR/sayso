@@ -1,9 +1,10 @@
 // Cliente del backend de SaySo. Toda llamada HTTP pasa por aquí.
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, field = null) {
     super(message);
     this.status = status;
+    this.field = field; // en entrar y crear cuenta: qué campo hay que corregir
   }
 }
 
@@ -17,7 +18,12 @@ async function request(path, options = {}) {
   let body = null;
   try { body = await res.json(); } catch (e) { /* respuesta sin cuerpo */ }
   if (!res.ok) {
-    throw new ApiError(body && body.error ? body.error : 'No se pudo completar la solicitud.', res.status);
+    if (res.status === 401 && body && body.login) {
+      // La sesión caducó o se cerró en otra pestaña: account.js manda a entrar.
+      window.dispatchEvent(new Event('sayso:entrar'));
+    }
+    throw new ApiError(body && body.error ? body.error : 'No se pudo completar la solicitud.', res.status,
+      body && body.field ? body.field : null);
   }
   return body;
 }
@@ -30,6 +36,11 @@ const json = (data, method = 'POST') => ({
 
 export const api = {
   status: () => request('/api/status'),
+  /** Si hay que entrar con cuenta y quién está dentro. */
+  me: () => request('/api/auth/me'),
+  register: (account) => request('/api/auth/register', json(account)),
+  login: (email, password) => request('/api/auth/login', json({ email, password })),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
   /** Abre la demo pública con su código de acceso. */
   access: (code) => request('/api/access', json({ code })),
   startSession: () => request('/api/sessions', { method: 'POST' }),

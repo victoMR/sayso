@@ -14,6 +14,8 @@
 
 .guide-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .guide-top .brand { text-decoration: none; }
+.guide-about { margin-left: auto; font-size: 15px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+.guide-about:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .guide .btn { text-decoration: none; display: inline-grid; place-items: center; }
 
 /* ---------- portada ---------- */

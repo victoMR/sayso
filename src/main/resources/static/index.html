@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es-MX">
+<!-- data-auth="pending": la app no se enseña hasta saber si hay que entrar con cuenta (js/account.js). -->
+<html lang="es-MX" data-auth="pending">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -71,6 +72,7 @@
 
   <!-- Pantalla de inicio -->
   <section id="welcome" class="welcome">
+    <p id="welcomeHello" class="welcome-hello" hidden></p>
     <h1 class="welcome-title">Cobra y envía dinero hablando.</h1>
     <p class="welcome-lead">Dicta cuánto cobrar y muestra el código. Para enviar, solo tu voz puede autorizar.</p>
     <div id="accessBox" class="access" hidden>
@@ -567,64 +569,37 @@
   </header>
   <p id="setMsg" class="settings-msg" role="status" aria-live="polite" hidden></p>
 
-  <section class="settings-group" aria-labelledby="setSpeakTitle">
-    <h3 id="setSpeakTitle">Voz del asistente</h3>
-    <label class="switch-row">
-      <span><b>Leer las respuestas en voz alta</b>
-        <small>Apagado, todo se sigue viendo en pantalla. Se recuerda en este equipo.</small></span>
-      <input id="setSpeak" type="checkbox" role="switch">
-    </label>
-  </section>
-
-  <section class="settings-group" aria-labelledby="setVoiceTitle">
-    <h3 id="setVoiceTitle">Tu voz para autorizar envíos</h3>
-    <p id="setEnrollState"></p>
-    <div class="store-actions">
-      <button id="setEnroll" class="btn btn-primary btn-sm" type="button">Registrar mi voz</button>
-      <button id="setForget" class="btn btn-ghost btn-sm" type="button" hidden>Borrar mi voz</button>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="setHomeTitle">
-    <h3 id="setHomeTitle">Al abrir la app</h3>
-    <div class="bill-row">
-      <span id="setHomeLabel">Empezar en</span>
+  <!-- Una fila por cosa: qué es a la izquierda, su control a la derecha. Silenciar y la guía ya tienen
+       su botón arriba, así que aquí no se repiten. -->
+  <ul class="set-list">
+    <li id="setAccountRow" class="set-row" hidden>
+      <div class="set-what"><b id="setAccountName"></b><small id="setAccountEmail"></small></div>
+      <button id="setSignOut" class="btn btn-ghost btn-sm" type="button">Cerrar sesión</button>
+    </li>
+    <li class="set-row">
+      <div class="set-what"><b>Tu voz</b><small id="setEnrollState"></small></div>
+      <div class="set-do">
+        <button id="setEnroll" class="btn btn-primary btn-sm" type="button">Registrar</button>
+        <button id="setForget" class="btn btn-ghost btn-sm" type="button" hidden>Borrar</button>
+      </div>
+    </li>
+    <li class="set-row">
+      <div class="set-what"><b id="setHomeLabel">Abrir en</b></div>
       <div id="setHome" class="chips" role="radiogroup" aria-labelledby="setHomeLabel">
         <button type="button" role="radio" data-home="send" aria-checked="true">Enviar</button>
         <button type="button" role="radio" data-home="charge" aria-checked="false">Cobrar</button>
       </div>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="setCounterTitle">
-    <h3 id="setCounterTitle">Modo mostrador</h3>
-    <p>Pantalla completa para dejar el teléfono en el mostrador: anuncia cada pago en voz alta y lleva la cuenta del día.</p>
-    <div class="store-actions">
-      <button id="counterOpen" class="btn btn-ghost btn-sm" type="button">Abrir modo mostrador</button>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="setInstallTitle">
-    <h3 id="setInstallTitle">SaySo como app</h3>
-    <p id="setInstallNote"></p>
-    <div class="store-actions">
-      <button id="setInstall" class="btn btn-ghost btn-sm" type="button" hidden>Instalar en este equipo</button>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="setGuideTitle">
-    <h3 id="setGuideTitle">Guía de uso</h3>
-    <p>Cada sección explicada con fotos, pasos y frases de ejemplo. El botón «?» de arriba la abre justo
-      en la sección que estés viendo.</p>
-    <div class="store-actions">
-      <a class="btn btn-ghost btn-sm" href="guia.html" target="_blank" rel="noopener">Abrir la guía</a>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="setStatusTitle">
-    <h3 id="setStatusTitle">Cómo está funcionando</h3>
-    <dl id="setStatus" class="settings-status"></dl>
-  </section>
+    </li>
+    <li class="set-row">
+      <div class="set-what"><b>Modo mostrador</b><small>Pantalla completa que anuncia cada pago.</small></div>
+      <button id="counterOpen" class="btn btn-ghost btn-sm" type="button">Abrir</button>
+    </li>
+    <li id="setInstallRow" class="set-row" hidden>
+      <div class="set-what"><b>Instalar como app</b><small id="setInstallNote"></small></div>
+      <button id="setInstall" class="btn btn-ghost btn-sm" type="button" hidden>Instalar</button>
+    </li>
+  </ul>
+  <p id="setStatus" class="set-status"></p>
 </dialog>
 
 <!-- Hoja para imprimir: el código de la tienda y uno por producto. Solo se ve al imprimir. -->

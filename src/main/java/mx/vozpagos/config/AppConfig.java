@@ -45,6 +45,12 @@ public class AppConfig {
     }
 
     @Bean
+    public mx.vozpagos.accounts.Accounts accounts(
+            @Value("${vozpagos.accounts.file:data/agenda/usuarios.json}") String file, Clock clock) {
+        return new mx.vozpagos.accounts.Accounts(file.isBlank() ? null : Path.of(file), clock);
+    }
+
+    @Bean
     public Settings settings(
             @Value("${vozpagos.demo.account-id:demo}") String demoAccountId,
             @Value("${vozpagos.limits.max-transfer-centavos:1000000}") long maxTransferCentavos,

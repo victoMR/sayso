@@ -26,13 +26,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Código de acceso para la demo pública. La app no tiene inicio de sesión, así que publicada en internet
- * cualquiera podría generar cobros reales o mandar solicitudes de cobro a celulares ajenos. Con
+ * Código de acceso para la demo pública. Publicada en internet, cualquiera podría crearse una cuenta y
+ * generar cobros reales o mandar solicitudes de cobro a celulares ajenos. Con
  * {@code VOZPAGOS_ACCESS_CODE} definido, la API solo responde a quien escribió el código.
  *
  * <p>Quedan abiertos: los archivos de la interfaz, {@code /api/status}, la revisión de salud
- * {@code /api/health} (que no dice nada de la configuración) y el webhook de Pey (que se protege
- * con su propia firma). Sin código configurado, la puerta no existe: es el modo local de siempre.
+ * {@code /api/health} (que no dice nada de la configuración), {@code /api/auth/**} (entrar y crear cuenta;
+ * crear cuenta pide este mismo código) y el webhook de Pey (que se protege con su propia firma). Quien ya
+ * entró con su cuenta pasa sin escribirlo. Sin código configurado, la puerta no existe.
  */
 @Component
 public class AccessGate extends OncePerRequestFilter {
@@ -47,6 +48,7 @@ public class AccessGate extends OncePerRequestFilter {
     private final byte[] code;
     private final String token;
     private final Clock clock;
+    private final LoginGate login;
     /** Intentos fallidos por dirección: cuántos y desde cuándo. */
     private final Map<String, long[]> failures = Collections.synchronizedMap(new LinkedHashMap<>() {
         @Override
@@ -56,7 +58,8 @@ public class AccessGate extends OncePerRequestFilter {
     });
 
     public AccessGate(@Value("${VOZPAGOS_ACCESS_CODE:}") String code,
-                      @Value("${vozpagos.access.required:false}") boolean required, Clock clock) {
+                      @Value("${vozpagos.access.required:false}") boolean required, Clock clock,
+                      LoginGate login) {
         String clean = code == null ? "" : code.strip();
         if (required && clean.isEmpty()) {
             throw new IllegalStateException("La demo pública exige un código de acceso: define "
@@ -65,6 +68,7 @@ public class AccessGate extends OncePerRequestFilter {
         this.code = clean.getBytes(StandardCharsets.UTF_8);
         this.token = clean.isEmpty() ? null : tokenFor(clean);
         this.clock = clock;
+        this.login = login;
         if (token != null && clean.length() < 8) {
             log.warn("VOZPAGOS_ACCESS_CODE tiene menos de 8 caracteres: es fácil de adivinar.");
         }
@@ -75,9 +79,15 @@ public class AccessGate extends OncePerRequestFilter {
         return token != null;
     }
 
-    /** ¿A esta solicitud le falta el código? */
+    /** ¿Es ese el código? Con él se crea una cuenta en la demo pública (ahí es el «código de invitación»). */
+    public boolean matches(String given) {
+        return token != null && given != null
+                && MessageDigest.isEqual(code, given.strip().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** ¿A esta solicitud le falta el código? Quien ya entró con su cuenta no lo necesita. */
     public boolean locked(HttpServletRequest request) {
-        if (token == null) {
+        if (token == null || login.who(request).isPresent()) {
             return false;
         }
         Cookie[] cookies = request.getCookies();
@@ -95,7 +105,7 @@ public class AccessGate extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
         return token == null || !path.startsWith("/api/") || path.equals("/api/status")
-                || path.equals("/api/health")
+                || path.equals("/api/health") || path.startsWith("/api/auth/")
                 || path.equals("/api/webhooks/pey") || path.startsWith("/api/store/") || path.startsWith("/api/bill/") || path.startsWith("/api/pool/")
                 || path.startsWith("/api/seller/") || path.startsWith("/api/tab/");
     }

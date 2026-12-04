@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121412">
+<title>SaySo · Cobra hablando</title>
+<meta name="description" content="Dices cuánto, enseñas el código y te pagan. SaySo cobra con CoDi desde tu voz: tienda por link, cuentas divididas, fiado y cooperachas.">
+<meta property="og:title" content="SaySo · Cobra hablando">
+<meta property="og:description" content="Dices cuánto, enseñas el código y te pagan.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/conoce.css">
+<script type="module" src="js/conoce.js"></script>
+</head>
+<body>
+<a class="skip" href="#como">Saltar a cómo funciona</a>
+
+<header class="nav">
+  <a class="brand" href="#inicio" aria-label="SaySo, inicio">Say<b>So</b></a>
+  <nav class="nav-links" aria-label="Secciones">
+    <a href="#como">Cómo funciona</a>
+    <a href="#dia">El día a día</a>
+    <a href="#voz">Tu voz</a>
+    <a href="guia.html">Guía</a>
+  </nav>
+  <a class="nav-cta" href="entrar.html" data-cta="enter">Entrar</a>
+</header>
+
+<main>
+
+<!-- 1. Portada: la voz. Lo que se dice se vuelve un cobro, ahí mismo. -->
+<section id="inicio" class="hero" data-scene="exit">
+  <div class="eq" aria-hidden="true"></div>
+  <div class="hero-in">
+    <h1 class="hero-title"><span class="line"><span>Cobra</span></span> <span class="line"><span class="said">hablando.</span></span></h1>
+
+    <div class="hero-pitch">
+      <p class="hero-lede">Dices cuánto, enseñas el código y te pagan. Sin teclear montos con las manos ocupadas, sin dictar tu CLABE.</p>
+      <div class="hero-actions">
+        <a class="cta cta-voice" href="entrar.html#crear" data-cta="create">Crear cuenta</a>
+        <a class="cta cta-line" href="#como">Ver cómo funciona</a>
+      </div>
+    </div>
+
+    <div id="console" class="console">
+      <p class="console-label" id="consoleLabel">Pruébalo: dilo o escríbelo</p>
+      <form id="sayForm" class="say-bar" autocomplete="off">
+        <button id="sayMic" class="say-mic" type="button" aria-label="Decirlo en voz alta" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+        </button>
+        <input id="sayInput" class="say-input" type="text" maxlength="90" enterkeyhint="go" spellcheck="false"
+               aria-labelledby="consoleLabel" placeholder="cobra 150 pesos por tacos">
+        <button class="say-go" type="submit" aria-label="Ver el cobro">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <div id="sayChips" class="say-chips" role="group" aria-label="Frases de ejemplo">
+        <button type="button">Cobra 150 pesos por tacos</button>
+        <button type="button">Divide 400 pesos entre 4</button>
+        <button type="button">Apúntale 80 pesos a doña Mari</button>
+        <button type="button">Transfiere 250 pesos a Juan Pérez</button>
+      </div>
+
+      <article id="ticket" class="ticket" data-kind="cobro" aria-live="polite">
+        <header class="ticket-head"><span id="tkKind">Cobro</span><span id="tkState" class="ticket-state">Esperando pago</span></header>
+        <p id="tkAmount" class="ticket-amount">$150.00</p>
+        <p id="tkDetail" class="ticket-detail">Tacos</p>
+        <svg id="tkCode" class="ticket-code" viewBox="0 0 25 25" role="img" aria-label="Código de ejemplo"><path id="tkCodePath" d=""/></svg>
+        <p id="tkPhrase" class="ticket-phrase" hidden>“confirmo, código <b>6 7 1 9</b>”</p>
+        <p class="ticket-fine">Muestra en tu navegador: aquí no se cobra nada.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Tres tiempos: el fondo toma el color del ticket (hueso, tinta, verde). -->
+<section id="como" class="beats" data-scene="pin">
+  <div id="beatsStage" class="beats-stage" data-beat="0">
+    <div class="beats-in">
+      <h2 class="sr-only">Cómo funciona</h2>
+      <ol id="beatsSteps" class="beats-steps">
+        <li class="is-on">
+          <span class="beats-n" aria-hidden="true">1</span>
+          <h3>Lo dices.</h3>
+          <p>«Cobra 150 pesos por tacos». Si hay ruido, lo tecleas: el teclado grande está ahí mismo.</p>
+        </li>
+        <li>
+          <span class="beats-n" aria-hidden="true">2</span>
+          <h3>Enseñas el código.</h3>
+          <p>Tu cliente lo escanea con la app de su banco. Tú no le dictas ni tu número ni tu cuenta.</p>
+        </li>
+        <li>
+          <span class="beats-n" aria-hidden="true">3</span>
+          <h3>Te pagan.</h3>
+          <p>El ticket se pone verde y SaySo lo dice en voz alta, para que sigas con lo que traes en las manos.</p>
+        </li>
+      </ol>
+      <div class="beats-phone">
+        <div class="phone">
+          <img class="is-on" src="img/guia/cobrar-monto.jpg" width="750" height="1624" alt="Pantalla Cobrar con $150.00 de tacos tecleado y el botón Generar cobro">
+          <img src="img/guia/cobrar-codigo.jpg" width="750" height="1624" alt="Ticket oscuro con el código QR del cobro de $150.00, esperando pago">
+          <img src="img/guia/cobrar-pagado.jpg" width="750" height="1624" alt="Ticket verde: $150.00 pagado, el dinero ya está en tu saldo">
+        </div>
+      </div>
+    </div>
+    <div class="beats-bar" aria-hidden="true"><i></i></div>
+  </div>
+</section>
+
+<!-- 3. El día a día: una tira que avanza con el scroll. -->
+<section id="dia" class="reel" data-scene="pin">
+  <div class="reel-stage">
+    <div id="reelTrack" class="reel-track">
+      <header class="reel-head">
+        <h2>Después del cobro, el día sigue.</h2>
+        <p>Lo que antes vivía en una libreta, en el grupo de la familia o en tu memoria. Cada cosa se pide con una frase.</p>
+        <span class="reel-hint" aria-hidden="true">Sigue bajando <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </header>
+
+      <div class="reel-strip">
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/cliente-tienda.jpg" width="750" height="1624" loading="lazy" alt="Tienda que ve el cliente: productos con precio y botón para pagar"></div>
+        <h3>Tu tienda en un link</h3>
+        <p>Tu cliente abre el link o escanea el código de la mesa, arma su pedido y lo paga desde su teléfono.</p>
+        <q>Abre la tienda</q>
+      </article>
+
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/cobrar-pedidos.jpg" width="750" height="1624" loading="lazy" alt="Pedidos por entregar: mesa, productos, notas y botones Listo y Entregado"></div>
+        <h3>Pedidos en fila</h3>
+        <p>Lo que ya se pagó cae en orden, con su mesa y su «sin cebolla». Avisas cuando está listo.</p>
+        <q>¿Qué pedidos tengo?</q>
+      </article>
+
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/cobrar-dividir-link.jpg" width="750" height="1624" loading="lazy" alt="Cuenta de $440.00 dividida, con un código y un link para que cada quien pague su parte"></div>
+        <h3>La cuenta, entre todos</h3>
+        <p>Una cuenta, varias personas, un solo link. Cada quien toca su nombre y paga su parte, con propina si quieren.</p>
+        <q>Divide 400 pesos entre 4</q>
+      </article>
+
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/cuentas-fiado.jpg" width="750" height="1624" loading="lazy" alt="Libreta de fiado: doña Mari debe $80.00 y don Beto $45.00"></div>
+        <h3>La libreta de fiado</h3>
+        <p>Quién te debe y cuánto. Apuntas, abonas y, cuando toca, le mandas su cuenta para que la pague.</p>
+        <q>Apúntale 80 pesos a doña Mari</q>
+      </article>
+
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/cuentas-cooperacha.jpg" width="750" height="1624" loading="lazy" alt="Cooperacha para el regalo de la maestra: $750 juntados de $1,500"></div>
+        <h3>La cooperacha</h3>
+        <p>Una meta, un link y la lista de quién ya puso. Se acabó perseguir a nadie en el chat.</p>
+        <q>Junta 1,500 pesos para el regalo de Ana</q>
+      </article>
+
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/vendedor.jpg" width="750" height="1624" loading="lazy" alt="Pantalla del vendedor: cobra desde su teléfono a nombre del negocio"></div>
+        <h3>Tu equipo cobra</h3>
+        <p>Cada vendedor cobra desde su teléfono con su propio link. El dinero llega al negocio, no a él.</p>
+        <q>Ventas por vendedor</q>
+      </article>
+
+      <article class="reel-card">
+        <div class="phone"><img src="img/guia/negocio-ventas.jpg" width="750" height="1624" loading="lazy" alt="Ventas del día: total cobrado, efectivo y qué se vendió más"></div>
+        <h3>El corte del día</h3>
+        <p>Cuánto entró, cuánto fue en efectivo y qué se vendió más. Sin sumar tickets.</p>
+        <q>Cierra el día</q>
+      </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. El principio: el limón es de la voz. -->
+<section id="voz" class="creed" data-scene="pin">
+  <div class="creed-stage">
+    <div class="creed-in">
+      <h2 class="sr-only">Quién decide qué</h2>
+      <ol id="creedLines" class="creed-lines">
+        <li><strong>La IA propone.</strong><span>Entiende lo que dijiste y arma la propuesta. Nunca mueve dinero por su cuenta.</span></li>
+        <li><strong>Las reglas deciden.</strong><span>Montos, límites y contactos los revisa código fijo, igual cada vez. No un modelo.</span></li>
+        <li><strong>Tu voz autoriza.</strong><span>Para enviar dices una frase con un código que cambia en cada envío. Solo la aprueba tu voz registrada.</span></li>
+      </ol>
+      <div class="creed-phone">
+        <div class="phone"><img src="img/guia/enviar-confirma.jpg" width="750" height="1624" loading="lazy" alt="Confirmación de un envío de $250.00: la app pide decir «confirmo, código 6 7 1 9»"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Para quién -->
+<section class="who" data-scene="pass" aria-labelledby="whoTitle">
+  <h2 id="whoTitle" class="who-title rise">Para quien cobra en el mostrador, en la calle o en el grupo de la familia.</h2>
+  <div class="who-rows" aria-hidden="true">
+    <p class="who-row"><span>taquerías · tienditas · tianguis · estéticas · fondas · fletes · clases · taquerías · tienditas · tianguis · estéticas · fondas · fletes · clases ·</span></p>
+    <p class="who-row who-row-back"><span>la carne asada · el regalo de la maestra · la renta entre roomies · la cena del viernes · la carne asada · el regalo de la maestra · la renta entre roomies ·</span></p>
+  </div>
+  <p class="sr-only">Taquerías, tienditas, tianguis, estéticas, fondas, fletes y clases; y también la carne asada, el regalo de la maestra, la renta entre roomies y la cena del viernes.</p>
+</section>
+
+<!-- 6. Qué es real hoy -->
+<section class="real" aria-labelledby="realTitle">
+  <div class="real-in">
+    <h2 id="realTitle" class="rise">Qué es real hoy.</h2>
+    <dl class="real-list">
+      <div class="rise">
+        <dt>Cobrar</dt>
+        <dd>En la demostración los códigos son de ejemplo y no se mueve dinero. Con la cuenta del negocio conectada, cada código se genera como un cobro CoDi.</dd>
+      </div>
+      <div class="rise">
+        <dt>Enviar</dt>
+        <dd>Es de demostración: enseña cómo tu voz autoriza un envío, pero no transfiere dinero.</dd>
+      </div>
+      <div class="rise">
+        <dt>Tu voz</dt>
+        <dd>Tu huella de voz se guarda cifrada y la borras cuando quieras en Ajustes. Si la app corre sin el modelo que la compara, lo avisa con «Modo demo».</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<!-- 7. Cierre -->
+<section class="end" data-scene="pass">
+  <div class="eq eq-end" aria-hidden="true"></div>
+  <div class="end-in">
+    <h2 class="end-title"><span class="said">Dilo.</span> Cóbralo.</h2>
+    <div class="hero-actions">
+      <a class="cta cta-voice" href="entrar.html#crear" data-cta="create">Crear cuenta</a>
+      <a class="cta cta-line" href="entrar.html" data-cta="enter">Ya tengo cuenta</a>
+      <a class="cta cta-line" href="guia.html">Ver la guía con fotos</a>
+    </div>
+  </div>
+  <footer class="foot">
+    <span class="brand">Say<b>So</b></span>
+    <span>La IA propone, las reglas deciden, tu voz autoriza.</span>
+    <span>Proyecto del Hackatón México 2026</span>
+  </footer>
+</section>
+
+</main>
+</body>
+</html>

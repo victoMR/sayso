@@ -1,9 +1,10 @@
-// Ajustes: lo que se configura una vez y no hace falta tener a la vista al cobrar. La voz del asistente,
-// el registro de voz, en qué sección abre la app, el modo mostrador, instalarla y cómo está funcionando.
+// Ajustes: lo que se configura una vez y no hace falta tener a la vista al cobrar. Una fila por cosa:
+// la cuenta, el registro de voz, en qué sección abre la app, el modo mostrador e instalarla.
+// Silenciar al asistente y abrir la guía ya tienen su botón en la barra de arriba: aquí no se repiten.
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
-import { canListen, isMuted, setMuted } from '../speech.js';
+import { canListen } from '../speech.js';
 
 const HOME_KEY = 'sayso-inicio';
 
@@ -13,12 +14,13 @@ export function homeSection() {
 }
 
 /**
- * @param {{status:()=>object, onMute:()=>void, onEnroll:()=>void, onForgotten:()=>void,
+ * @param {{status:()=>object, account:()=>({name:string,email:string}|null), onSignOut:()=>void,
+ *          onEnroll:()=>void, onForgotten:()=>void,
  *          install:{available:()=>boolean, run:()=>Promise<void>}}} deps
  */
-export function createSettings({ status, onMute, onEnroll, onForgotten, install }) {
+export function createSettings({ status, account, onSignOut, onEnroll, onForgotten, install }) {
   const sheet = $('settingsSheet');
-  let forgetting = false; // «Borrar mi voz» espera el segundo toque
+  let forgetting = false; // «Borrar» espera el segundo toque
   let forgetTimer = 0;
   let msgTimer = 0;
 
@@ -30,45 +32,49 @@ export function createSettings({ status, onMute, onEnroll, onForgotten, install 
     msgTimer = setTimeout(() => { $('setMsg').hidden = true; }, 6000);
   }
 
-  /** «groq, claude, reglas» -> «Reglas, con ayuda de IA (Groq y Claude)». */
+  /** «groq, claude, reglas» -> «entiende con Groq y Claude». */
   function helpers(interpreter) {
     const ai = String(interpreter || '').split(',').map((s) => s.trim()).filter((s) => s && s !== 'reglas')
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
-    return ai.length === 0 ? 'Reglas fijas' : `Reglas, con ayuda de IA (${ai.join(' y ')})`;
-  }
-
-  function row(label, value) {
-    const dt = document.createElement('dt');
-    dt.textContent = label;
-    const dd = document.createElement('dd');
-    dd.textContent = value;
-    return [dt, dd];
+    return ai.length === 0 ? 'entiende con reglas fijas, sin IA' : `entiende con ${ai.join(' y ')}`;
   }
 
   function render() {
     const st = status() || {};
-    $('setSpeak').checked = !isMuted();
-    $('setEnrollState').textContent = st.enrolled
-      ? 'Tu voz está registrada: es la llave para confirmar tus envíos.'
-      : 'Todavía no registras tu voz. Sin ella puedes cobrar, pero no enviar dinero.';
-    $('setEnroll').textContent = st.enrolled ? 'Volver a registrarla' : 'Registrar mi voz';
+    const who = account();
+    $('setAccountRow').hidden = !who;
+    if (who) {
+      $('setAccountName').textContent = who.name;
+      $('setAccountEmail').textContent = who.email;
+    }
+
+    $('setEnrollState').textContent = st.enrolled ? 'Registrada: autoriza tus envíos.'
+      : 'Sin registrar: puedes cobrar, no enviar.';
+    $('setEnroll').textContent = st.enrolled ? 'Cambiar' : 'Registrar';
     $('setEnroll').className = `btn ${st.enrolled ? 'btn-ghost' : 'btn-primary'} btn-sm`;
     $('setForget').hidden = !st.enrolled;
-    $('setForget').textContent = forgetting ? '¿Borrarla? Toca otra vez' : 'Borrar mi voz';
+    $('setForget').textContent = forgetting ? '¿Borrarla? Toca otra vez' : 'Borrar';
+
     const home = homeSection();
     for (const b of $('setHome').children) { b.setAttribute('aria-checked', String(b.dataset.home === home)); }
+
+    // Instalar solo aparece cuando hay algo que hacer: el botón, o el camino a mano en iPhone.
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    $('setInstallRow').hidden = standalone || !(install.available() || ios);
     $('setInstall').hidden = !install.available();
-    $('setInstallNote').textContent = standalone ? 'Ya la tienes instalada en este equipo.'
-      : install.available() ? 'Queda en tu pantalla de inicio y abre directo, sin barra del navegador.'
-        : ios ? 'En iPhone: toca Compartir y luego «Agregar a inicio».'
-          : 'Si tu navegador lo permite, aquí aparece el botón para instalarla. En Chrome y Edge sí se puede.';
-    $('setStatus').replaceChildren(
-      ...row('Cobros', st.realCharges ? 'Reales, con CoDi' : 'De demostración: no se mueve dinero'),
-      ...row('Verificación de voz', st.voiceMode === 'onnx' ? 'Real, con tu huella de voz' : 'Simulada (modo demo)'),
-      ...row('Quién entiende lo que dices', helpers(st.interpreter)),
-      ...row('Micrófono en este navegador', canListen ? 'Disponible' : 'No disponible: usa Chrome o Edge'));
+    $('setInstallNote').textContent = install.available() ? 'Abre directo, sin barra del navegador.'
+      : 'Toca Compartir y luego «Agregar a inicio».';
+
+    // Qué es real y qué no, en una línea. El micrófono solo se menciona si falta.
+    const facts = [st.realCharges ? 'Cobros reales con CoDi' : 'Cobros de demostración',
+      st.voiceMode === 'onnx' ? 'voz verificada con tu huella' : 'voz simulada', helpers(st.interpreter)];
+    $('setStatus').textContent = `${facts.join(' · ')}.`;
+    if (!canListen) {
+      const warn = document.createElement('b');
+      warn.textContent = ' Este navegador no escucha: usa Chrome o Edge, o escribe.';
+      $('setStatus').append(warn);
+    }
   }
 
   function open() {
@@ -83,9 +89,10 @@ export function createSettings({ status, onMute, onEnroll, onForgotten, install 
   // Tocar fuera de la hoja la cierra.
   sheet.addEventListener('click', (e) => { if (e.target === sheet) { sheet.close(); } });
 
-  $('setSpeak').addEventListener('change', () => {
-    setMuted(!$('setSpeak').checked);
-    onMute();
+  $('setSignOut').addEventListener('click', () => {
+    $('setSignOut').disabled = true;
+    $('setSignOut').textContent = 'Cerrando…';
+    onSignOut();
   });
 
   $('setHome').addEventListener('click', (e) => {
@@ -93,7 +100,6 @@ export function createSettings({ status, onMute, onEnroll, onForgotten, install 
     if (!b) { return; }
     try { localStorage.setItem(HOME_KEY, b.dataset.home); } catch (err) { /* modo privado: vale por esta vez */ }
     render();
-    say(`Listo: la app abrirá en ${b.dataset.home === 'charge' ? 'Cobrar' : 'Enviar'}.`);
   });
 
   $('setEnroll').addEventListener('click', () => { sheet.close(); onEnroll(); });
