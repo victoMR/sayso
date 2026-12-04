@@ -100,6 +100,11 @@ public final class Accounts {
         return accounts.size();
     }
 
+    /** La cuenta que abrió el negocio: la primera que se creó. Es la única que decide dónde se recibe. */
+    public synchronized Optional<Account> first() {
+        return accounts.values().stream().findFirst().map(s -> new Account(s.name(), s.email()));
+    }
+
     // ------------------------------------------------------------------ validación
 
     /** El nombre como se va a guardar, o {@link Invalid}. */

@@ -1,10 +1,12 @@
 // Ajustes: lo que se configura una vez y no hace falta tener a la vista al cobrar. Una fila por cosa:
-// la cuenta, el registro de voz, en qué sección abre la app, el modo mostrador e instalarla.
+// la cuenta, el registro de voz, dónde se recibe (solo con cobros reales), en qué sección abre la app,
+// el modo mostrador e instalarla.
 // Silenciar al asistente y abrir la guía ya tienen su botón en la barra de arriba: aquí no se repiten.
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
 import { canListen } from '../speech.js';
+import { accountName } from './bank.js';
 
 const HOME_KEY = 'sayso-inicio';
 
@@ -16,9 +18,10 @@ export function homeSection() {
 /**
  * @param {{status:()=>object, account:()=>({name:string,email:string}|null), onSignOut:()=>void,
  *          onEnroll:()=>void, onForgotten:()=>void,
+ *          bank:{info:()=>(object|null), refresh:()=>Promise<object|null>, open:()=>void},
  *          install:{available:()=>boolean, run:()=>Promise<void>}}} deps
  */
-export function createSettings({ status, account, onSignOut, onEnroll, onForgotten, install }) {
+export function createSettings({ status, account, onSignOut, onEnroll, onForgotten, bank, install }) {
   const sheet = $('settingsSheet');
   let forgetting = false; // «Borrar» espera el segundo toque
   let forgetTimer = 0;
@@ -55,6 +58,21 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
     $('setForget').hidden = !st.enrolled;
     $('setForget').textContent = forgetting ? '¿Borrarla? Toca otra vez' : 'Borrar';
 
+    // Dónde recibes: solo existe con cobros reales.
+    const money = bank.info();
+    $('setBankRow').hidden = !(money && money.available);
+    if (money && money.available) {
+      const at = money.account;
+      const waiting = at && (at.status === 'PENDING' || at.status === 'PROCESSING');
+      $('setBankState').textContent = !at ? 'Sin registrar: todavía no puedes cobrar.'
+        : at.status === 'ACTIVE' ? `${accountName(at)} · activa.`
+          : waiting ? `${accountName(at)} · en trámite con Banxico.`
+            : `${accountName(at)} · no se pudo dar de alta.`;
+      const urgent = money.canEdit && (!at || at.status === 'ERROR');
+      $('setBank').textContent = !urgent ? 'Ver' : at ? 'Revisar' : 'Registrar';
+      $('setBank').className = `btn ${urgent ? 'btn-primary' : 'btn-ghost'} btn-sm`;
+    }
+
     const home = homeSection();
     for (const b of $('setHome').children) { b.setAttribute('aria-checked', String(b.dataset.home === home)); }
 
@@ -82,6 +100,8 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
     $('setMsg').hidden = true;
     render();
     sheet.showModal();
+    // El alta de la cuenta bancaria avanza sola en el servidor: al abrir se vuelve a preguntar.
+    if (bank.info() && bank.info().available) { bank.refresh().then(render); }
   }
 
   $('settingsBtn').addEventListener('click', open);
@@ -103,6 +123,7 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
   });
 
   $('setEnroll').addEventListener('click', () => { sheet.close(); onEnroll(); });
+  $('setBank').addEventListener('click', () => { sheet.close(); bank.open(); });
 
   $('setForget').addEventListener('click', async () => {
     clearTimeout(forgetTimer);

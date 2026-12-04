@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import mx.vozpagos.payments.PaymentException.Code;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,8 @@ public class PeyClient {
     private final String baseUrl;
     private final String apiKey;
     private final String bankAccountId;
+    /** La cuenta registrada desde la app; solo se usa si no hay una fija en la configuración. */
+    private volatile Supplier<String> receiving = () -> "";
     private final Duration timeout;
     /** Espera antes del primer reintento; cada reintento siguiente espera el triple. */
     private final Duration retryBackoff;
@@ -75,6 +78,13 @@ public class PeyClient {
     }
 
     /**
+     * Una cuenta bancaria registrada para recibir CoDi. {@code status}: PENDING, PROCESSING, ACTIVE o ERROR.
+     * No trae la CLABE: la app no la necesita después de registrarla.
+     */
+    public record BankAccount(String id, String status, String errorMessage) {
+    }
+
+    /**
      * @param bankAccountId cuenta de Pey que recibe los pagos, o vacío para usar la de la llave
      */
     public PeyClient(String baseUrl, String apiKey, String bankAccountId, Duration timeout) {
@@ -94,6 +104,41 @@ public class PeyClient {
         this.timeout = timeout;
         this.retryBackoff = retryBackoff;
         this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
+    }
+
+    /**
+     * De dónde sale la cuenta que recibe cada cobro cuando no hay una fija en la configuración: la que el
+     * negocio registró desde la app. Cadena vacía = la que esté ligada a la llave en el portal de Pey.
+     */
+    public void receiveIn(Supplier<String> receiving) {
+        this.receiving = receiving;
+    }
+
+    /**
+     * POST /bank-account: registra una CLABE para recibir CoDi. Queda en trámite; Pey la da de alta ante
+     * Banxico y eso tarda hasta 5 días hábiles.
+     *
+     * @param entity PERSON o BUSINESS
+     */
+    public BankAccount registerBankAccount(String alias, String holder, String clabe, String entity) {
+        ObjectNode body = JSON.createObjectNode();
+        body.put("alias", alias);
+        body.put("name", holder);
+        body.put("clabe", clabe);
+        body.put("entity", entity);
+        JsonNode r = send("POST", "/bank-account", body, "registrar la cuenta bancaria");
+        String id = r.path("id").asText("");
+        if (id.isBlank()) {
+            throw unavailable("registrar la cuenta bancaria", "respuesta sin id");
+        }
+        return new BankAccount(id, r.path("codiStatus").asText("PENDING"), "");
+    }
+
+    /** GET /bank-account/{id}: en qué va el alta de una cuenta registrada con esta llave. */
+    public BankAccount bankAccount(String id) {
+        JsonNode r = send("GET", "/bank-account/" + enc(id), null, "consultar la cuenta bancaria");
+        return new BankAccount(r.path("id").asText(id), r.path("codiStatus").asText(""),
+                r.path("errorMessage").asText(""));
     }
 
     /** POST /codi/qr. {@code expirationSeconds}: 0 (no vence) o al menos 360. */
@@ -186,8 +231,9 @@ public class PeyClient {
         }
         body.put("expiration", expirationSeconds);
         body.put("numRef", numRef);
-        if (!bankAccountId.isEmpty()) {
-            body.put("bankAccountId", bankAccountId);
+        String account = bankAccountId.isEmpty() ? receiving.get() : bankAccountId;
+        if (account != null && !account.isEmpty()) {
+            body.put("bankAccountId", account);
         }
         return body;
     }
@@ -256,6 +302,10 @@ public class PeyClient {
         // El detalle del proveedor va al log (sin la llave); a la persona se le dice qué hacer.
         log.warn("Pey respondió {} al {}: tipo={} mensaje={} requestId={}", status, what, type,
                 error.path("message").asText(""), error.path("requestId").asText(""));
+        if (status == 404 && path.startsWith("/bank-account")) {
+            throw new PaymentException(Code.INVALID_REQUEST, "No pude " + what
+                    + ": el proveedor de cobros no conoce esa cuenta.");
+        }
         if (status == 404) {
             throw new PaymentException(Code.UNKNOWN_CHARGE, "El proveedor de cobros no conoce ese cobro.");
         }
@@ -267,9 +317,13 @@ public class PeyClient {
             throw new Transient(new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
                     + ": se alcanzó el límite de solicitudes. Espera un momento e inténtalo de nuevo."));
         }
+        if ("INVALID_CLABE".equals(type)) {
+            throw new PaymentException(Code.INVALID_REQUEST, "No pude " + what
+                    + ": esa CLABE no es válida o su banco no recibe CoDi.");
+        }
         if ("INVALID_STATE".equals(type) || "PEY_CONSISTENCY_ERROR".equals(type)) {
             throw new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
-                    + ": la cuenta de Pey todavía no tiene CoDi o una cuenta bancaria activa.");
+                    + ": la cuenta donde recibes todavía no está activa para CoDi. Revísala en Ajustes.");
         }
         if (status / 100 == 4) {
             throw new PaymentException(Code.INVALID_REQUEST, "No pude " + what

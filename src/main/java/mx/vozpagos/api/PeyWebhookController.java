@@ -8,6 +8,7 @@ import java.util.Map;
 import mx.vozpagos.payments.Charge;
 import mx.vozpagos.payments.PaymentGateway;
 import mx.vozpagos.payments.PeyGateway;
+import mx.vozpagos.payments.ReceivingAccounts;
 import mx.vozpagos.security.AuditEvent;
 import mx.vozpagos.security.AuditLog;
 import mx.vozpagos.security.WebhookSignature;
@@ -33,13 +34,15 @@ public class PeyWebhookController {
     private static final int MAX_BODY_BYTES = 64 * 1024;
 
     private final PaymentGateway gateway;
+    private final ReceivingAccounts receiving;
     private final AuditLog audit;
     private final Clock clock;
     private final String secret;
 
-    public PeyWebhookController(PaymentGateway gateway, AuditLog audit, Clock clock,
+    public PeyWebhookController(PaymentGateway gateway, ReceivingAccounts receiving, AuditLog audit, Clock clock,
                                 @Value("${PEY_WEBHOOK_SECRET:}") String secret) {
         this.gateway = gateway;
+        this.receiving = receiving;
         this.audit = audit;
         this.clock = clock;
         this.secret = secret == null ? "" : secret.strip();
@@ -73,6 +76,16 @@ public class PeyWebhookController {
             event = JSON.readTree(body);
         } catch (IOException e) {
             return answer(HttpStatus.BAD_REQUEST, "El aviso no es JSON.");
+        }
+        if ("bank.account.updated".equals(event.path("type").asText())) {
+            // Este aviso trae la CLABE completa: de él solo se usa el identificador de la cuenta.
+            boolean ours = "ACTIVE".equals(event.path("codiStatus").asText())
+                    && receiving.activated(event.path("bankAccountId").asText(""));
+            if (ours) {
+                audit.record(new AuditEvent(clock.instant(), "pey", "RECEIVING_ACCOUNT_ACTIVE",
+                        event.path("bankAccountId").asText(""), "OK", "origen=webhook"));
+            }
+            return ResponseEntity.ok(Map.of("ok", true, "applied", ours));
         }
         Charge paid = pey.onWebhook(event);
         if (paid != null) {

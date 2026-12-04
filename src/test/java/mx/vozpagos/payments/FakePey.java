@@ -29,6 +29,12 @@ public final class FakePey implements AutoCloseable {
     public volatile String nextPushId = "01M3QR5E7XHXMNZDEPFH3JAWS0";
     public volatile String pushStatus = "PENDING";
     public volatile String nextLinkId = "01LINK0000000000000000000";
+    public volatile String nextBankId = "01BANK0000000000000000000A";
+    /** Lo que responde la consulta de una cuenta bancaria. */
+    public volatile String bankStatus = "PENDING";
+    public volatile String bankError = "";
+    /** Verdadero para que el registro de una cuenta se rechace como CLABE inválida. */
+    public volatile boolean rejectClabe;
     /** Si no es 0, toda solicitud responde con este estado y un error del estilo de Pey. */
     public volatile int failWith;
     /**
@@ -74,6 +80,17 @@ public final class FakePey implements AutoCloseable {
             } else if (path.equals("/payment-link/create")) {
                 out = "{\"id\":\"" + nextLinkId + "\",\"url\":\"https://app.pey.mx/payment-link/" + nextLinkId
                         + "\"}";
+            } else if (path.equals("/bank-account") && rejectClabe) {
+                status = 400;
+                out = "{\"error\":{\"message\":\"clabe is not valid\",\"type\":\"INVALID_CLABE\","
+                        + "\"requestId\":\"r3\"}}";
+            } else if (path.equals("/bank-account")) {
+                out = "{\"id\":\"" + nextBankId + "\",\"codiStatus\":\"PENDING\"}";
+            } else if (path.startsWith("/bank-account/")) {
+                out = "{\"id\":\"" + path.substring("/bank-account/".length()) + "\",\"alias\":\"SaySo\","
+                        + "\"entity\":\"PERSON\",\"codiStatus\":\"" + bankStatus + "\""
+                        + (bankError.isEmpty() ? "" : ",\"errorMessage\":\"" + bankError + "\"")
+                        + ",\"dateCreated\":1}";
             } else if (path.startsWith("/transaction/codi/qr/")) {
                 out = "{\"items\":[" + String.join(",", qrPayments) + "],\"nextToken\":null}";
             } else if (path.startsWith("/transaction/")) {
@@ -90,6 +107,11 @@ public final class FakePey implements AutoCloseable {
             exchange.close();
         });
         server.start();
+    }
+
+    /** Una CLABE inventada pero bien formada: 17 dígitos más su verificador. */
+    public static String clabe(String first17) {
+        return first17 + Clabe.checkDigit(first17);
     }
 
     public String url() {

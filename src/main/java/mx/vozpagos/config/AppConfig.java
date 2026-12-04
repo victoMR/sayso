@@ -91,9 +91,16 @@ public class AppConfig {
         return new mx.vozpagos.voice.EncryptedFileVoiceprintStore(Path.of(dir).resolve(mode.toLowerCase()), aes);
     }
 
+    /** La cuenta bancaria donde el negocio recibe sus cobros. Con cobros de demostración no se usa. */
+    @Bean
+    public mx.vozpagos.payments.ReceivingAccounts receivingAccounts(Clock clock,
+            @Value("${vozpagos.receiving.file:data/agenda/cuenta-cobro.json}") String file) {
+        return new mx.vozpagos.payments.ReceivingAccounts(file.isBlank() ? null : Path.of(file), clock);
+    }
+
     @Bean
     public PaymentGateway paymentGateway(@Value("${vozpagos.gateway:mock}") String kind, Clock clock,
-            Settings settings, @Value("${vozpagos.gateway.file:data/agenda/libro-demo.json}") String ledgerFile,
+            Settings settings, mx.vozpagos.payments.ReceivingAccounts receiving, @Value("${vozpagos.gateway.file:data/agenda/libro-demo.json}") String ledgerFile,
             @Value("${vozpagos.pey.base-url:https://api.pey.mx}") String peyBaseUrl,
             @Value("${PEY_API_KEY:}") String peyApiKey,
             @Value("${vozpagos.pey.bank-account-id:}") String peyBankAccountId,
@@ -116,6 +123,9 @@ public class AppConfig {
         // La llave se lee del entorno o de config/application.properties; nunca se escribe en el log.
         PeyClient client = new PeyClient(peyBaseUrl, peyApiKey, peyBankAccountId,
                 Duration.ofSeconds(peyTimeoutSeconds));
+        // La cuenta que el negocio registra desde la app recibe los cobros en cuanto queda activa.
+        receiving.connect(client);
+        client.receiveIn(receiving::receivingId);
         log.warn("*** COBROS REALES: «Cobrar» genera cobros CoDi en producción con la API de Pey ({}). "
                 + "«Enviar», saldo y contactos siguen siendo de demostración. Libro: {}. ***", peyBaseUrl, book);
         return new PeyGateway(demo, client, clock, peyTtlSeconds, Duration.ofSeconds(peyPollSeconds), publicUrl);

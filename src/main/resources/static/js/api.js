@@ -65,6 +65,10 @@ export const api = {
     return request('/api/enrollment', { method: 'POST', body: form });
   },
 
+  /** La cuenta bancaria donde el negocio recibe y en qué va su alta para CoDi. */
+  receivingAccount: () => request('/api/receiving-account'),
+  registerReceivingAccount: (form) => request('/api/receiving-account', json(form)),
+
   /** Borra la huella de voz registrada. */
   forgetVoice: () => request('/api/enrollment', { method: 'DELETE' }),
 

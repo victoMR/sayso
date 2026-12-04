@@ -23,7 +23,7 @@ public final class Dtos {
      */
     public record StatusResponse(String voiceMode, String gateway, boolean enrolled, int minEnrollSamples,
                                  boolean demoPaymentsEnabled, String interpreter, boolean realCharges,
-                                 boolean accessRequired) {
+                                 boolean accessRequired, String receiving) {
     }
 
     public record EnrollmentResponse(boolean enrolled, String say) {

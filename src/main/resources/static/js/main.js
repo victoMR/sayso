@@ -17,6 +17,7 @@ import { createDesk } from './views/desk.js';
 import { createTeam } from './views/team.js';
 import { createCash } from './views/cash.js';
 import { createSettings, homeSection } from './views/settings.js';
+import { createBank } from './views/bank.js';
 import { requireAccount, signOut } from './account.js';
 
 // Antes que nada: si hay que entrar con cuenta y nadie ha entrado, esta página manda a la puerta.
@@ -416,6 +417,16 @@ async function start() {
       }
     });
     $('enrollPrompt').hidden = state.status.enrolled;
+    if (state.status.realCharges) {
+      // Con cobros reales hace falta una cuenta donde recibirlos: se pide una vez, al entrar.
+      const money = await bank.refresh();
+      let asked = false;
+      try { asked = sessionStorage.getItem('sayso-banco') === '1'; } catch (e) { /* modo privado */ }
+      if (money && money.canEdit && !money.account && state.status.enrolled && !asked) {
+        try { sessionStorage.setItem('sayso-banco', '1'); } catch (e) { /* modo privado */ }
+        bank.open();
+      }
+    }
     if (!canListen) {
       addMsg('Este navegador no reconoce voz (usa Chrome o Edge). Puedes escribir tus instrucciones.', 'err');
     }
@@ -440,6 +451,27 @@ for (const name of Object.keys(SECTIONS)) {
   $(SECTIONS[name].tab).addEventListener('click', () => setSection(name));
 }
 $('enrollPrompt').addEventListener('click', () => enrollment && enrollment.open());
+
+// ------------------------------------------------------------------ dónde recibes
+let bankTimer = 0;
+const bank = createBank({
+  onChange: (money) => {
+    // El aviso en Cobrar sale mientras no haya una cuenta activa recibiendo.
+    const now = money && money.available ? money.state : 'active';
+    // En trámite se vuelve a preguntar cada minuto: cuando Banxico la active, el aviso se quita solo.
+    clearTimeout(bankTimer);
+    if (now === 'pending') { bankTimer = setTimeout(() => bank.refresh(), 60000); }
+    $('bankPrompt').hidden = now === 'active';
+    const text = $('bankPromptText');
+    text.textContent = '';
+    const lead = document.createElement('b');
+    lead.textContent = now === 'pending' ? 'Tu cuenta está en trámite' : now === 'error'
+      ? 'Tu cuenta no se pudo dar de alta' : 'Di dónde recibes';
+    text.append(lead, now === 'pending' ? ': Banxico tarda hasta 5 días hábiles' : now === 'error'
+      ? ': revísala para poder cobrar' : ' para poder cobrar');
+  }
+});
+$('bankPrompt').addEventListener('click', () => bank.open());
 
 for (const [id, phrase] of [['riskStop', 'mejor no'], ['riskGo', 'sí, continuar']]) {
   $(id).addEventListener('click', async () => {
@@ -589,6 +621,7 @@ createSettings({
     state.status.enrolled = false;
     $('enrollPrompt').hidden = false;
   },
+  bank: { info: () => bank.info(), refresh: () => bank.refresh(), open: () => bank.open() },
   install: { available: () => Boolean(installPrompt), run: installApp }
 });
 // Safari en iPhone no ofrece el aviso de instalación: se explica el camino a mano.

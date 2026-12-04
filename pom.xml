@@ -61,6 +61,18 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- Las pruebas solo leen la configuración del proyecto, nunca config/application.properties
+                             de quien las corre: ahí viven las llaves reales y, con vozpagos.gateway=pey, una
+                             prueba terminaría pidiendo cobros de verdad. -->
+                        <spring.config.location>optional:classpath:/;optional:classpath:/config/</spring.config.location>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

@@ -159,6 +159,12 @@
 
     <!-- COBRAR: la app como terminal punto de venta -->
     <section id="chargeView" role="tabpanel" aria-labelledby="tabCharge" class="view view-charge" hidden>
+      <!-- Con cobros reales: falta decir dónde se recibe, o la cuenta sigue en trámite -->
+      <button id="bankPrompt" class="enroll-prompt bank-prompt" type="button" hidden>
+        <svg class="bank-prompt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M6 10v7M10 10v7M14 10v7M18 10v7M3.5 20h17M12 4l8 4H4z"/></svg>
+        <span id="bankPromptText"></span>
+        <svg class="enroll-prompt-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
       <!-- Pedidos de la tienda ya pagados: lo que falta entregar -->
       <section id="queue" class="queue" hidden aria-labelledby="queueTitle">
         <header class="queue-head">
@@ -561,6 +567,63 @@
   <button id="enrollLater" class="btn btn-ghost btn-block" type="button">Ahora no</button>
 </dialog>
 
+<!-- Dónde recibes: la cuenta bancaria del negocio (hoja inferior) -->
+<dialog id="bankSheet" class="sheet bank" aria-labelledby="bankTitle">
+  <header class="settings-head">
+    <h2 id="bankTitle">Dónde recibes</h2>
+    <button id="bankClose" class="btn btn-ghost btn-sm" type="button">Cerrar</button>
+  </header>
+
+  <p id="bankEmpty" hidden>Todavía no hay una cuenta registrada. La registra quien abrió el negocio en SaySo.</p>
+
+  <div id="bankNow" class="bank-now" hidden>
+    <span id="bankChip" class="chip"></span>
+    <b id="bankNowName"></b>
+    <small id="bankNowHolder"></small>
+    <p id="bankNowNote" aria-live="polite"></p>
+    <button id="bankChange" class="btn btn-ghost btn-block" type="button" hidden>Cambiar de cuenta</button>
+  </div>
+
+  <form id="bankForm" class="bank-form" novalidate hidden>
+    <p>Escribe la cuenta donde quieres que caiga lo que cobres. SaySo la da de alta para CoDi;
+       Banxico tarda hasta <b>5 días hábiles</b>.</p>
+    <div class="bank-field">
+      <span id="bankEntityLabel" class="bank-label">La cuenta es de</span>
+      <div id="bankEntity" class="chips" role="radiogroup" aria-labelledby="bankEntityLabel">
+        <button type="button" role="radio" data-entity="PERSON" aria-checked="true">Una persona</button>
+        <button type="button" role="radio" data-entity="BUSINESS" aria-checked="false">Un negocio</button>
+      </div>
+    </div>
+    <div class="bank-field">
+      <label id="bankHolderLabel" class="bank-label" for="bankHolder">Nombre del titular</label>
+      <input id="bankHolder" class="field" type="text" autocomplete="name" maxlength="120"
+             aria-describedby="bankHolderHint bankHolderError">
+      <p id="bankHolderHint" class="bank-hint">Tal como aparece en tu banco.</p>
+      <p id="bankHolderError" class="bank-error" hidden></p>
+    </div>
+    <div class="bank-field">
+      <label class="bank-label" for="bankClabe">CLABE</label>
+      <input id="bankClabe" class="field bank-clabe" type="text" inputmode="numeric" autocomplete="off"
+             spellcheck="false" maxlength="23" placeholder="18 dígitos"
+             aria-describedby="bankClabeHint bankClabeError">
+      <p id="bankClabeHint" class="bank-hint" aria-live="polite"></p>
+      <p id="bankClabeError" class="bank-error" hidden></p>
+    </div>
+    <div id="bankPasswordBox" class="bank-field">
+      <label class="bank-label" for="bankPassword">Tu contraseña de SaySo</label>
+      <input id="bankPassword" class="field" type="password" autocomplete="current-password" maxlength="72"
+             aria-describedby="bankPasswordHint bankPasswordError">
+      <p id="bankPasswordHint" class="bank-hint">Para confirmar que eres tú quien decide a dónde llega el dinero.</p>
+      <p id="bankPasswordError" class="bank-error" hidden></p>
+    </div>
+    <p id="bankFormError" class="bank-alert" role="alert" hidden></p>
+    <button id="bankSubmit" class="btn btn-primary btn-block" type="submit">Registrar cuenta</button>
+    <button id="bankCancel" class="btn btn-ghost btn-block" type="button" hidden>Dejarla como está</button>
+    <p class="fine">SaySo no guarda tu CLABE: la entrega a Pey, que la registra en Banxico, y aquí solo
+       quedan el banco y los últimos 4 dígitos.</p>
+  </form>
+</dialog>
+
 <!-- Ajustes (hoja inferior) -->
 <dialog id="settingsSheet" class="sheet settings" aria-labelledby="settingsTitle">
   <header class="settings-head">
@@ -582,6 +645,10 @@
         <button id="setEnroll" class="btn btn-primary btn-sm" type="button">Registrar</button>
         <button id="setForget" class="btn btn-ghost btn-sm" type="button" hidden>Borrar</button>
       </div>
+    </li>
+    <li id="setBankRow" class="set-row" hidden>
+      <div class="set-what"><b>Dónde recibes</b><small id="setBankState"></small></div>
+      <button id="setBank" class="btn btn-ghost btn-sm" type="button">Ver</button>
     </li>
     <li class="set-row">
       <div class="set-what"><b id="setHomeLabel">Abrir en</b></div>

@@ -278,7 +278,8 @@ Cada pieza está detrás de una interfaz y se prueba por separado. Código en `s
 | `js/views/challenge.js` | Tarjeta "confirma con tu voz": frase con código, tiempo restante, intentos. |
 | `js/views/enroll.js` | Registro de voz con consentimiento explícito y 3 muestras. |
 | `js/views/terminal.js` | Modo terminal punto de venta: teclado numérico, ticket del cobro, aviso de pago. |
-| `js/views/settings.js` | Ajustes, una fila por cosa: la cuenta (y cerrar sesión), el registro de voz, en qué sección abre la app, el modo mostrador e instalarla, más una línea con qué es real y qué no. |
+| `js/views/settings.js` | Ajustes, una fila por cosa: la cuenta (y cerrar sesión), el registro de voz, dónde recibes (solo con cobros reales), en qué sección abre la app, el modo mostrador e instalarla, más una línea con qué es real y qué no. |
+| `js/views/bank.js` | «Dónde recibes»: el formulario de la cuenta bancaria (titular y CLABE, con su dígito verificador) y en qué va su alta para CoDi. |
 
 **Cómo está repartida la pantalla.** Cada sección tiene pocas pestañas, para que quepan sin deslizar:
 
@@ -695,7 +696,8 @@ demostración»). Un pago real no se suma a ese saldo: el dinero llega a la cuen
 
 ### Ponerlo a andar
 
-1. En [portal.pey.mx](https://portal.pey.mx) crea una API key y ten una cuenta bancaria con CoDi activo.
+1. En [portal.pey.mx](https://portal.pey.mx) crea una API key. La cuenta bancaria donde recibes se puede
+   registrar desde SaySo (ver [Dónde recibes](#dónde-recibes-la-cuenta-bancaria)) o en el portal.
 2. Guarda las credenciales **fuera del repositorio**, en `config/application.properties` (git lo ignora) o
    como variables de entorno:
 
@@ -709,6 +711,41 @@ demostración»). Un pago real no se suma a ese saldo: el dinero llega a la cuen
    inverso o un túnel). Sin eso la app funciona igual con la consulta de respaldo.
 4. Prueba con un cobro de $0.01: «cobra un centavo por prueba», paga el QR desde la app de tu banco y el
    ticket debe pasar a «Pagado».
+
+### Dónde recibes: la cuenta bancaria
+
+Pey no deja cobrar hasta que haya una cuenta bancaria dada de alta para CoDi («API key does not have CoDi
+enabled»). SaySo hace ese trámite: con cobros reales, al entrar pide la cuenta una vez (y queda en
+**Ajustes → Dónde recibes**).
+
+1. La persona escribe si la cuenta es de una persona o de un negocio, el nombre del titular y la CLABE. La
+   página revisa el dígito verificador y dice de qué banco es antes de mandar nada.
+2. El servidor la registra en Pey (`POST /bank-account`) y la deja **en trámite**: Pey la da de alta ante
+   Banxico y eso tarda **hasta 5 días hábiles**.
+3. Mientras está en trámite, SaySo le pregunta a Pey a lo más una vez por minuto cuando alguien tiene la app
+   abierta (`GET /bank-account/{id}`) y atiende el aviso firmado `bank.account.updated`.
+4. Ya **activa**, cada cobro nuevo lleva su `bankAccountId`. Si se registra otra cuenta, la anterior sigue
+   recibiendo hasta que la nueva termine su alta.
+
+| Qué | Cómo |
+|---|---|
+| Ver en qué va | `GET /api/receiving-account` → `{available, canEdit, passwordRequired, state, account}` |
+| Registrar | `POST /api/receiving-account {holder, clabe, entity, password}` |
+| Estado en una palabra | `/api/status` → `receiving`: `none`, `pending`, `active` o `error` (`null` en demostración) |
+
+- **La CLABE no se guarda.** Pasa por el servidor una vez, camino a Pey. En `data/agenda/cuenta-cobro.json`
+  quedan el identificador que da Pey, el titular, el banco y los últimos cuatro dígitos. No se escribe en el
+  log ni en la bitácora, no se devuelve en ninguna respuesta y el formulario se vacía al cerrar. Tampoco pasa
+  por la conversación ni por la IA: es un formulario aparte.
+- **Solo la cuenta que abrió el negocio** (la primera que se creó) puede registrar o cambiar la cuenta, y
+  tiene que volver a escribir su contraseña: una sesión abierta en un teléfono prestado no alcanza para
+  cambiar a dónde llega el dinero. Cinco contraseñas equivocadas lo pausan cinco minutos; tres registros por
+  hora como máximo.
+- `vozpagos.pey.bank-account-id`, si se define, manda sobre la cuenta registrada desde la app.
+
+Pruebas: `ReceivingAccountsTest`, `ReceivingAccountApiTest`. **Sin probar:** contra la API real de Pey (el
+registro, el paso a activa y un cobro con esa cuenta); todo está probado contra `FakePey`. El titular debe
+coincidir con el del banco y el banco debe recibir CoDi: eso lo decide Pey, no la app.
 
 ### Decisiones de seguridad
 
@@ -935,6 +972,11 @@ mvn test
 - `api/ApiSmokeTest`: arranca la aplicación y recorre lo básico de la API.
 - `accounts/AccountsTest`, `api/AuthApiTest`, `api/AuthInviteApiTest`: cuentas, validaciones, sesión que
   caduca y se cierra, pausa por intentos fallidos y código de invitación.
+- `payments/ReceivingAccountsTest`, `api/ReceivingAccountApiTest`: la cuenta donde se recibe: dígito
+  verificador, registro, alta en trámite, a qué cuenta va cada cobro y quién puede cambiarla.
+
+Las pruebas no leen tu `config/application.properties` (el `pom.xml` les fija de dónde sale la
+configuración): aunque ahí tengas `vozpagos.gateway=pey` y tus llaves, `mvn test` nunca le habla a Pey.
 
 ## Fuera de alcance en este corte
 

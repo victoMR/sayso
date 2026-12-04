@@ -643,7 +643,8 @@ a.btn.btn-primary { color: var(--canvas); }
 @keyframes counter-flash { 0% { background: var(--voice); color: var(--voice-ink); } 100% { background: var(--ink); color: var(--canvas); } }
 
 /* ---------- cinco formas de cobrar: la tira se desliza en pantallas angostas ---------- */
-.subtabs { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+/* flex: none: al poder deslizarse de lado, la barra deja de tener alto mínimo y una vista alta la aplastaba. */
+.subtabs { flex: none; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .subtabs::-webkit-scrollbar { display: none; }
 .subtabs { gap: 2px; }
 .subtabs button { padding: 0 10px; font-size: 14px; }
@@ -833,6 +834,38 @@ a.btn.btn-primary { color: var(--canvas); }
 .biz-panel > .store-card, .biz-panel > .side-card { margin-top: 0; }
 .biz-empty { display: grid; gap: 10px; justify-items: start; padding: 18px 16px; border-radius: var(--r-lg); border: 1.5px dashed var(--line); color: var(--ink-2); line-height: 1.4; }
 .biz-empty[hidden] { display: none; }
+
+/* ---------- Dónde recibes ---------- */
+/* El limón es de la voz: el aviso de la cuenta bancaria va en tinta. */
+.bank-prompt-icon {
+  flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 50%; background: var(--ink);
+  fill: none; stroke: var(--canvas); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.sheet.bank { gap: 14px; overflow-y: auto; padding-top: 18px; }
+.sheet.bank .settings-head { padding-bottom: 0; }
+.bank-now { display: grid; justify-items: start; gap: 4px; }
+.bank-now b { margin-top: 8px; font: 700 28px/1.1 var(--f-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.bank-now small { font-size: 15px; color: var(--ink-2); overflow-wrap: anywhere; }
+.bank-now p { margin-top: 8px; color: var(--ink-2); line-height: 1.45; text-wrap: pretty; }
+.bank-now .btn { margin-top: 12px; }
+.bank-form { display: grid; gap: 16px; }
+.bank-form > p { color: var(--ink-2); text-wrap: pretty; }
+.bank-form > p b { color: var(--ink); }
+.bank-field { display: grid; gap: 6px; }
+.bank-label { font-size: 14.5px; font-weight: 600; }
+.bank-field .field { min-height: 52px; font-size: 17px; }
+.bank-field .field[aria-invalid="true"] { border-color: var(--danger); background: #FFFBFA; }
+.bank-field .field[aria-invalid="true"]:focus-visible { outline-color: var(--danger); }
+.bank-clabe { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.bank-hint { font-size: 14px; line-height: 1.35; color: var(--ink-2); }
+.bank-hint[data-ok="true"] { color: var(--ok); font-weight: 600; }
+.bank-field:has(.bank-error:not([hidden])) .bank-hint { display: none; }
+.bank-error { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--danger); }
+.bank-alert {
+  padding: 12px 14px; border-radius: var(--r-md); background: var(--danger-bg); color: var(--danger);
+  font-weight: 600; line-height: 1.35;
+}
+.bank-form .fine { text-align: left; }
 
 /* ---------- Ajustes ---------- */
 .sheet.settings { gap: 0; padding-top: 18px; overflow-y: auto; }

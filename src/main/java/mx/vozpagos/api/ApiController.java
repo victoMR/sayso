@@ -61,10 +61,12 @@ public class ApiController {
     private final int minEnrollSamples;
     private final boolean allowEnrollmentOverwrite;
     private final AccessGate access;
+    private final mx.vozpagos.payments.ReceivingAccounts receiving;
 
     public ApiController(DialogEngine engine, SessionStore sessions, PaymentGateway gateway,
                          SpeakerVerifier verifier, ConfirmationService confirmations, AuditLog audit,
                          Settings settings, Clock clock, AccessGate access,
+                         mx.vozpagos.payments.ReceivingAccounts receiving,
                          @Value("${vozpagos.gateway:mock}") String gatewayKind,
                          @Value("${vozpagos.voice.min-enroll-samples:3}") int minEnrollSamples,
                          @Value("${vozpagos.enrollment.allow-overwrite:false}") boolean allowEnrollmentOverwrite) {
@@ -78,6 +80,7 @@ public class ApiController {
         this.clock = clock;
         this.gatewayKind = gatewayKind;
         this.access = access;
+        this.receiving = receiving;
         this.minEnrollSamples = minEnrollSamples;
         this.allowEnrollmentOverwrite = allowEnrollmentOverwrite;
     }
@@ -90,7 +93,9 @@ public class ApiController {
     public StatusResponse status(jakarta.servlet.http.HttpServletRequest request) {
         return new StatusResponse(verifier.mode(), gatewayKind, verifier.isEnrolled(user()), minEnrollSamples,
                 gateway instanceof InMemoryPaymentGateway, engine.interpreterName(),
-                gateway instanceof mx.vozpagos.payments.PeyGateway, access.locked(request));
+                gateway instanceof mx.vozpagos.payments.PeyGateway, access.locked(request),
+                // Con cobros reales: si ya hay cuenta donde recibirlos (none, pending, active o error).
+                receiving.available() ? receiving.state() : null);
     }
 
     // ------------------------------------------------------------------ conversación
