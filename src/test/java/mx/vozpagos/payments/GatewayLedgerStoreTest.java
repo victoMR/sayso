@@ -15,6 +15,8 @@ import java.util.List;
 import mx.vozpagos.TestSupport.MutableClock;
 import mx.vozpagos.config.Settings;
 import mx.vozpagos.payments.RecurringCharges.Frequency;
+import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.StorageTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,6 +37,29 @@ class GatewayLedgerStoreTest {
 
     private InMemoryPaymentGateway open() {
         return InMemoryPaymentGateway.withDemoData(clock, settings, file);
+    }
+
+    @Test
+    void aSaveThatFailsKeepsTheOperationAndShowsUpAsAStorageFailure() throws IOException {
+        StorageTestSupport.forgetFailures();
+        InMemoryPaymentGateway gateway = open();
+        // La carpeta del libro se vuelve un archivo: el siguiente guardado ya no puede escribirse.
+        Files.delete(file);
+        Files.delete(file.getParent());
+        Files.writeString(file.getParent(), "estorbo");
+
+        Charge charge = gateway.createCharge(USER, 15_000L, "tacos");
+
+        // El cobro vale (está en memoria) y la falla queda a la vista para la revisión de salud.
+        assertEquals(charge, gateway.chargeStatus(charge.id()));
+        assertTrue(DurableFiles.failures().stream().anyMatch(f -> f.file().equals("libro-demo.json")));
+
+        // Cuando el disco vuelve, el siguiente guardado escribe todo y la falla se borra sola.
+        Files.delete(file.getParent());
+        gateway.createCharge(USER, 9_000L, "tortas");
+        assertTrue(Files.exists(file));
+        assertTrue(DurableFiles.failures().stream().noneMatch(f -> f.file().equals("libro-demo.json")));
+        assertEquals(charge, open().chargeStatus(charge.id()));
     }
 
     @Test

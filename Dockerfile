@@ -5,7 +5,10 @@ WORKDIR /src
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
-RUN mvn -q -B -DskipTests package
+# La imagen no se construye si una prueba falla. Para saltarlas en una urgencia:
+#   docker build --build-arg SKIP_TESTS=true -t voz-pagos .
+ARG SKIP_TESTS=false
+RUN mvn -q -B -DskipTests=${SKIP_TESTS} package
 
 # Debian/Ubuntu y no Alpine: ONNX Runtime necesita glibc.
 FROM eclipse-temurin:21-jre

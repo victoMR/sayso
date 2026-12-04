@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
+import mx.vozpagos.storage.DurableFiles;
 
 /**
  * Cooperachas: una meta («1,500 para el regalo de Ana») y un link donde cada quien pone lo que quiera.
@@ -221,8 +221,9 @@ public class Pools {
             }
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            DurableFiles.replace(tmp, file);
         } catch (IOException e) {
+            DurableFiles.failed(file, e);
             throw new IllegalStateException("No pude guardar las cooperachas: " + e.getMessage(), e);
         }
     }

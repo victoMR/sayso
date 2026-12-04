@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -15,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
+import mx.vozpagos.storage.DurableFiles;
 import mx.vozpagos.text.TextNormalizer;
 
 /**
@@ -166,8 +166,9 @@ public class Sellers {
             }
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            DurableFiles.replace(tmp, file);
         } catch (IOException e) {
+            DurableFiles.failed(file, e);
             throw new IllegalStateException("No pude guardar los vendedores: " + e.getMessage(), e);
         }
     }

@@ -24,18 +24,39 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Solo sabe hablar con la API: no guarda nada ni decide nada. La llave va en el encabezado
  * Authorization y nunca se escribe en el log ni en un mensaje de error.
+ *
+ * <p><b>Reintentos.</b> Las lecturas (GET) se repiten hasta {@value #READ_ATTEMPTS} veces, con espera
+ * creciente, cuando la falla es pasajera: 429, 5xx o la conexión se cayó sin respuesta. Los POST que crean
+ * un cobro, una notificación o un link se intentan <b>una sola vez</b>: si la respuesta se perdió en el
+ * camino, repetirlo a ciegas podría crear dos cobros. Tampoco se reintenta después de agotar el tiempo de
+ * espera, para que una consulta nunca tarde mucho más que antes.
  */
 public class PeyClient {
 
     private static final Logger log = LoggerFactory.getLogger(PeyClient.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_PAGES = 5;
+    /** Intentos en total para una lectura, contando el primero. */
+    static final int READ_ATTEMPTS = 3;
+    private static final Duration DEFAULT_BACKOFF = Duration.ofMillis(300);
 
     private final HttpClient http;
     private final String baseUrl;
     private final String apiKey;
     private final String bankAccountId;
     private final Duration timeout;
+    /** Espera antes del primer reintento; cada reintento siguiente espera el triple. */
+    private final Duration retryBackoff;
+
+    /** Una falla pasajera: se puede reintentar si la solicitud era una lectura. */
+    private static final class Transient extends RuntimeException {
+        private final transient PaymentException failure;
+
+        Transient(PaymentException failure) {
+            super(null, null, false, false);
+            this.failure = failure;
+        }
+    }
 
     /** Código QR creado. {@code imageBase64} es el PNG que genera Pey, o null. */
     public record Qr(String id, String qrString, String imageBase64) {
@@ -57,6 +78,13 @@ public class PeyClient {
      * @param bankAccountId cuenta de Pey que recibe los pagos, o vacío para usar la de la llave
      */
     public PeyClient(String baseUrl, String apiKey, String bankAccountId, Duration timeout) {
+        this(baseUrl, apiKey, bankAccountId, timeout, DEFAULT_BACKOFF);
+    }
+
+    /**
+     * @param retryBackoff espera antes del primer reintento de una lectura (las pruebas usan una muy corta)
+     */
+    PeyClient(String baseUrl, String apiKey, String bankAccountId, Duration timeout, Duration retryBackoff) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("Falta la llave de la API de Pey (variable PEY_API_KEY).");
         }
@@ -64,6 +92,7 @@ public class PeyClient {
         this.apiKey = apiKey.strip();
         this.bankAccountId = bankAccountId == null ? "" : bankAccountId.strip();
         this.timeout = timeout;
+        this.retryBackoff = retryBackoff;
         this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
@@ -163,7 +192,35 @@ public class PeyClient {
         return body;
     }
 
+    /**
+     * Envía la solicitud. Una lectura se reintenta ante fallas pasajeras; cualquier otra cosa, un solo intento.
+     */
     private JsonNode send(String method, String path, ObjectNode body, String what) {
+        // Solo GET: repetir un POST que crea un cobro podría duplicarlo.
+        int attempts = "GET".equals(method) ? READ_ATTEMPTS : 1;
+        // Pasado el tiempo de espera de una solicitud ya no se empieza otro intento.
+        long deadline = System.nanoTime() + timeout.toNanos();
+        Duration wait = retryBackoff;
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return sendOnce(method, path, body, what);
+            } catch (Transient e) {
+                if (attempt >= attempts || System.nanoTime() + wait.toNanos() >= deadline) {
+                    throw e.failure;
+                }
+                log.info("Reintento {} de {} al {} con Pey en {} ms.", attempt, attempts - 1, what, wait.toMillis());
+                try {
+                    Thread.sleep(wait.toMillis());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e.failure;
+                }
+                wait = wait.multipliedBy(3);
+            }
+        }
+    }
+
+    private JsonNode sendOnce(String method, String path, ObjectNode body, String what) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(timeout)
                 .header("Accept", "application/json")
@@ -178,7 +235,8 @@ public class PeyClient {
         try {
             response = http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw unavailable(what, e.getClass().getSimpleName());
+            // Sin respuesta: la conexión se cayó o no se pudo abrir.
+            throw new Transient(unavailable(what, e.getClass().getSimpleName()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw unavailable(what, "interrumpido");
@@ -206,8 +264,8 @@ public class PeyClient {
                     + ": la llave de la API de Pey no es válida o no tiene permiso.");
         }
         if (status == 429) {
-            throw new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
-                    + ": se alcanzó el límite de solicitudes. Espera un momento e inténtalo de nuevo.");
+            throw new Transient(new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
+                    + ": se alcanzó el límite de solicitudes. Espera un momento e inténtalo de nuevo."));
         }
         if ("INVALID_STATE".equals(type) || "PEY_CONSISTENCY_ERROR".equals(type)) {
             throw new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
@@ -217,8 +275,12 @@ public class PeyClient {
             throw new PaymentException(Code.INVALID_REQUEST, "No pude " + what
                     + ": el proveedor de cobros rechazó los datos.");
         }
-        throw new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
+        PaymentException down = new PaymentException(Code.GATEWAY_UNAVAILABLE, "No pude " + what
                 + ": el servicio de cobros no está disponible. Inténtalo de nuevo en un momento.");
+        if (status >= 500) {
+            throw new Transient(down);
+        }
+        throw down;
     }
 
     private static PaymentException unavailable(String what, String detail) {

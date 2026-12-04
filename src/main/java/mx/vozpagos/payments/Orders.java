@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import mx.vozpagos.storage.DurableFiles;
 
 /**
  * Lo que la app sabe de una venta además del cobro: qué productos llevaba, a nombre de quién, qué vendedor
@@ -268,8 +268,9 @@ public class Orders {
             }
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            DurableFiles.replace(tmp, file);
         } catch (IOException e) {
+            DurableFiles.failed(file, e);
             throw new IllegalStateException("No pude guardar los pedidos: " + e.getMessage(), e);
         }
     }

@@ -30,7 +30,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * cualquiera podría generar cobros reales o mandar solicitudes de cobro a celulares ajenos. Con
  * {@code VOZPAGOS_ACCESS_CODE} definido, la API solo responde a quien escribió el código.
  *
- * <p>Quedan abiertos: los archivos de la interfaz, {@code /api/status} y el webhook de Pey (que se protege
+ * <p>Quedan abiertos: los archivos de la interfaz, {@code /api/status}, la revisión de salud
+ * {@code /api/health} (que no dice nada de la configuración) y el webhook de Pey (que se protege
  * con su propia firma). Sin código configurado, la puerta no existe: es el modo local de siempre.
  */
 @Component
@@ -94,6 +95,7 @@ public class AccessGate extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
         return token == null || !path.startsWith("/api/") || path.equals("/api/status")
+                || path.equals("/api/health")
                 || path.equals("/api/webhooks/pey") || path.startsWith("/api/store/") || path.startsWith("/api/bill/") || path.startsWith("/api/pool/")
                 || path.startsWith("/api/seller/") || path.startsWith("/api/tab/");
     }

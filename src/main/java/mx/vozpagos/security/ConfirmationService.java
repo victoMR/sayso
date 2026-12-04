@@ -320,8 +320,9 @@ public class ConfirmationService {
             java.nio.file.Files.createDirectories(dir);
             java.nio.file.Path tmp = java.nio.file.Files.createTempFile(dir, "bloqueos", ".tmp");
             java.nio.file.Files.writeString(tmp, JSON.writeValueAsString(root));
-            java.nio.file.Files.move(tmp, lockoutFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            mx.vozpagos.storage.DurableFiles.replace(tmp, lockoutFile);
         } catch (java.io.IOException e) {
+            mx.vozpagos.storage.DurableFiles.failed(lockoutFile, e);
             // El bloqueo sigue valiendo en memoria; solo no sobreviviría a un reinicio.
             log.warn("No se pudo guardar el archivo de bloqueos {}: {}", lockoutFile, e.toString());
         }

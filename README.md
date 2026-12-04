@@ -120,7 +120,8 @@ variables de entorno. **Nunca en el repositorio ni en el código de la página.*
 | Que la IA entienda frases libres | Define `GROQ_API_KEY` y/o `ANTHROPIC_API_KEY`. Sin llaves, la app entiende con reglas fijas. Ver [IA que entiende](#ia-que-entiende-groq-y-claude). |
 | Cobros CoDi reales | Define `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` y usa `vozpagos.gateway=pey`. Ver [Ponerlo a andar](#ponerlo-a-andar). |
 | Que la abran otros (jurado, clientes) | Código de acceso y HTTPS. Ver [Demo pública](#demo-pública-despliegue). |
-| Correr las pruebas | `mvn test`. Son 243; en un clon sin el modelo de voz, una se salta (la que compara voces con el modelo). |
+| Correr las pruebas | `mvn test`. En un clon sin el modelo de voz, una se salta (la que compara voces con el modelo). |
+| Saber si está sana | `GET /api/health`: 200 si todo va bien, 503 si algo no se está guardando. Ver [Operación](#operación-salud-apagado-reintentos-y-ci). |
 
 Lo que la app guarda (ventas, fiado, pedidos, huella de voz cifrada) queda en `data/` y `config/`, fuera de
 git. Para empezar de cero, detén el servidor y borra `data/agenda/`.
@@ -403,10 +404,19 @@ probando voces; el bloqueo termina a su hora aunque haya reinicios en medio. Si 
 se empieza sin bloqueos y queda una advertencia en el log. Borrar el archivo con el servidor apagado levanta
 el bloqueo: quien controla el servidor puede hacerlo.
 
-**Escritura.** Libro, agenda, bloqueos y huella se escriben a un temporal y se renombran. Si el libro o la agenda no
-se pueden leer, se apartan como `.ilegible` y se empieza de nuevo. Si no se pueden escribir libro, agenda o
-bitácora, la operación sigue y queda una advertencia en el log; si no se puede escribir la huella, el
-registro de voz falla, para que nadie crea que quedó registrada.
+**Escritura.** Todos los almacenes (libro, agenda, fiado, pedidos, bloqueos, huella…) escriben a un temporal y
+lo mueven sobre el archivo bueno con `DurableFiles.replace`: el movimiento es **atómico** cuando el sistema de
+archivos lo permite (y si no, se reemplaza igual), así que un apagón a media escritura deja el archivo
+anterior completo o el nuevo completo, nunca uno a medias. Si el libro o la agenda no se pueden leer, se
+apartan como `.ilegible` y se empieza de nuevo.
+
+**Cuando un guardado falla.** El libro y los bloqueos no deshacen la operación (un pago ya confirmado no se
+puede «des-confirmar» por un disco lleno); los demás almacenes devuelven el error a quien lo pidió, y la
+huella de voz falla para que nadie crea que quedó registrada. En todos los casos lo que está en memoria deja
+de coincidir con el disco, y eso ya no se queda solo en el log: la falla se anota, sale en el log como
+`ERROR` una vez, y `GET /api/health` responde **503** con el nombre del archivo hasta que ese archivo se
+vuelve a guardar bien (cada guardado escribe el estado completo, así que se repara solo cuando el disco
+vuelve).
 
 **Sigue sin guardarse:** las conversaciones abiertas y los envíos que esperaban confirmación. Un envío a
 medio confirmar se pierde al reiniciar sin mover dinero; hay que pedirlo de nuevo.
@@ -420,7 +430,7 @@ medio confirmar se pierde al reiniciar sin mover dinero; hay que pedirlo de nuev
 - Nada se depura: el libro y la bitácora crecen con el uso.
 
 Pruebas: `GatewayLedgerStoreTest`, `RecurringChargesStoreTest`, `EncryptedFileVoiceprintStoreTest`,
-`FileAuditLogTest`, `LockoutStoreTest`.
+`FileAuditLogTest`, `LockoutStoreTest`, `DurableFilesTest`.
 
 ---
 
@@ -831,6 +841,28 @@ HTTPS. Probado: el jar con el perfil `public` (no arranca sin código; con códi
 cookie). **Sin probar:** la construcción de la imagen (Docker no estaba encendido en esta máquina).
 
 Pruebas: `AccessGateTest`.
+
+### Operación: salud, apagado, reintentos y CI
+
+- **Revisión de salud.** `GET /api/health` no pide el código de acceso y no revela configuración. Responde
+  `200 {"status":"UP",…}` mientras el servidor atiende y todo se está guardando, y `503 {"status":"DEGRADED",…}`
+  si algún archivo no se puede escribir (con su nombre, desde cuándo y la clase del error). Es la dirección
+  que hay que darle al «health check» de la plataforma donde se hospede.
+- **Apagado ordenado.** `server.shutdown=graceful`: al detener el servidor deja de aceptar solicitudes nuevas
+  y espera hasta 20 segundos a que terminen las que iban a medias (por ejemplo, un cobro que se está
+  generando), en vez de cortarlas.
+- **Reintentos con Pey.** Las consultas (`GET` de los pagos de un código y de una transacción) se reintentan
+  hasta 3 veces, con esperas de 0.3 y 0.9 segundos, ante `429`, `5xx` o una conexión que se cae sin
+  respuesta. Los `POST` que crean un cobro, una notificación o un link se intentan **una sola vez**: si la
+  respuesta se pierde, repetirlo a ciegas podría crear dos cobros. Tampoco se reintenta después de agotar el
+  tiempo de espera (`vozpagos.pey.timeout-seconds`), para que una consulta no tarde mucho más que antes.
+- **CI.** `.github/workflows/ci.yml` corre `mvn test` en cada `push` y cada pull request (Java 21, sin llaves
+  ni modelo de voz). El `Dockerfile` ya no salta las pruebas: la imagen no se construye si una falla
+  (`--build-arg SKIP_TESTS=true` para saltarlas en una urgencia).
+
+Pruebas: `PeyClientRetryTest`, `DurableFilesTest`, `HealthApiTest`. **Sin probar:** el flujo de CI en GitHub
+(las pruebas solo se han corrido en Windows; el flujo corre en Linux), la construcción de la imagen con
+pruebas, el apagado ordenado con solicitudes reales a medias y los reintentos contra la API real de Pey.
 
 ## Pruebas
 

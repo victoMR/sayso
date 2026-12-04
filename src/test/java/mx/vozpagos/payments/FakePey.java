@@ -8,7 +8,9 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Servidor local que imita las rutas de la API de Pey que usa la app. No sale a internet. */
@@ -29,6 +31,12 @@ public final class FakePey implements AutoCloseable {
     public volatile String nextLinkId = "01LINK0000000000000000000";
     /** Si no es 0, toda solicitud responde con este estado y un error del estilo de Pey. */
     public volatile int failWith;
+    /**
+     * Fallas para las siguientes solicitudes, una por solicitud y en orden: un estado HTTP, o
+     * {@link #NO_RESPONSE} para cortar la conexión sin contestar. Al vaciarse, todo vuelve a responder bien.
+     */
+    public final Deque<Integer> failNext = new ConcurrentLinkedDeque<>();
+    public static final int NO_RESPONSE = -1;
 
     private final HttpServer server;
 
@@ -46,7 +54,15 @@ public final class FakePey implements AutoCloseable {
                     in.length == 0 ? null : JSON.readTree(in)));
             int status = 200;
             String out;
-            if (failWith != 0) {
+            Integer once = failNext.poll();
+            if (once != null && once == NO_RESPONSE) {
+                exchange.close();
+                return;
+            }
+            if (once != null) {
+                status = once;
+                out = "{\"error\":{\"message\":\"Try later\",\"type\":\"UNAVAILABLE\",\"requestId\":\"r2\"}}";
+            } else if (failWith != 0) {
                 status = failWith;
                 out = "{\"error\":{\"message\":\"Invalid API key\",\"type\":\"UNAUTHORIZED\",\"requestId\":\"r1\"}}";
             } else if (path.equals("/codi/qr")) {

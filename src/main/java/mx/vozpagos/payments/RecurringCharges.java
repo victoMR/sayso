@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import mx.vozpagos.storage.DurableFiles;
 
 /**
  * Cobros recurrentes: «cobra 300 pesos cada semana por clases».
@@ -180,8 +181,9 @@ public class RecurringCharges {
             Files.createDirectories(dir);
             Path tmp = Files.createTempFile(dir, "agenda", ".tmp");
             Files.writeString(tmp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            DurableFiles.replace(tmp, file);
         } catch (IOException e) {
+            DurableFiles.failed(file, e);
             // El cambio ya quedó en memoria: no se deshace por no poder escribir, pero se avisa.
             org.slf4j.LoggerFactory.getLogger(RecurringCharges.class)
                     .warn("No se pudo guardar la agenda de cobros recurrentes en {}: {}", file, e.toString());

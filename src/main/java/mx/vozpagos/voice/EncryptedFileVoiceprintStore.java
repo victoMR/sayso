@@ -15,6 +15,7 @@ import java.util.Optional;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import mx.vozpagos.storage.DurableFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -111,10 +112,11 @@ public class EncryptedFileVoiceprintStore implements VoiceprintStore {
             Files.createDirectories(dir);
             Path tmp = Files.createTempFile(dir, "huella", ".tmp");
             Files.write(tmp, out.array());
-            Files.move(tmp, fileOf(userId), StandardCopyOption.REPLACE_EXISTING);
+            DurableFiles.replace(tmp, fileOf(userId));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("No se pudo cifrar la huella de voz", e);
         } catch (IOException e) {
+            DurableFiles.failed(fileOf(userId), e);
             // Sin esto la persona creería que su voz quedó registrada y la perdería al reiniciar.
             throw new IllegalStateException("No se pudo guardar la huella de voz", e);
         }

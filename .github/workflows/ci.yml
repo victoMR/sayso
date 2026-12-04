@@ -1,0 +1,35 @@
+# Corre todas las pruebas en cada cambio. No necesita llaves ni el modelo de voz:
+# sin modelo, la prueba que compara voces se salta sola.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: mvn test
+        run: mvn -B -ntp test
+      - name: Guardar los reportes si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-de-pruebas
+          path: target/surefire-reports/
+          retention-days: 7

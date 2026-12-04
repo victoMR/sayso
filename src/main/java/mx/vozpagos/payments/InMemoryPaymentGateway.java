@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import mx.vozpagos.config.Settings;
 import mx.vozpagos.payments.PaymentException.Code;
+import mx.vozpagos.storage.DurableFiles;
 import mx.vozpagos.text.Money;
 import mx.vozpagos.text.TextNormalizer;
 
@@ -185,8 +186,9 @@ public class InMemoryPaymentGateway implements PaymentGateway {
             Files.createDirectories(dir);
             Path tmp = Files.createTempFile(dir, "libro", ".tmp");
             Files.writeString(tmp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            DurableFiles.replace(tmp, file);
         } catch (IOException e) {
+            DurableFiles.failed(file, e);
             // La operación ya quedó en memoria: no se deshace por no poder escribir, pero se avisa.
             log.warn("No se pudo guardar el libro de la pasarela de demostración en {}: {}", file, e.toString());
         }
