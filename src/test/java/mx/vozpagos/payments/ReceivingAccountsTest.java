@@ -167,6 +167,64 @@ class ReceivingAccountsTest {
     }
 
     @Test
+    void anAccountThatBecomesActiveLaterDoesNotTakeTheMoneyUntilItIsChosen() {
+        // La cuenta propia queda en trámite; después se registra otra que se activa enseguida.
+        pey.nextBankId = "01PROPIA";
+        accounts.register("Ana López", CLABE, "PERSON");
+        clock.advance(Duration.ofMinutes(5));
+        pey.nextBankId = "01PRUEBA";
+        accounts.register("Cuenta De Prueba", FakePey.clabe("07218000000000002"), "PERSON");
+        accounts.activated("01PRUEBA");
+        assertEquals("01PRUEBA", accounts.receivingId());
+        assertTrue(accounts.ready().isEmpty());
+
+        // Días después se activa la propia: los cobros no cambian de destino solos, pero se avisa.
+        clock.advance(Duration.ofDays(3));
+        accounts.activated("01PROPIA");
+        assertEquals("01PRUEBA", accounts.receivingId());
+        assertEquals("01PROPIA", accounts.ready().orElseThrow().id());
+
+        accounts.choose("01PROPIA");
+        assertEquals("01PROPIA", accounts.receivingId());
+        assertTrue(accounts.ready().isEmpty());
+        client.createQr(15000, "tacos", 600, "1");
+        assertEquals("01PROPIA", pey.last().body().path("bankAccountId").asText());
+
+        // Lo elegido sobrevive a un reinicio.
+        ReceivingAccounts again = open();
+        assertEquals("01PROPIA", again.receivingId());
+        assertTrue(again.ready().isEmpty());
+        assertEquals(2, again.all().size());
+        assertEquals("01PRUEBA", again.all().get(0).id(), "de la más nueva a la más vieja");
+    }
+
+    @Test
+    void onlyAnActiveAccountOfThisBusinessCanBeChosen() {
+        pey.nextBankId = "01ENTRAMITE";
+        accounts.register("Ana López", CLABE, "PERSON");
+        assertEquals("account", assertThrows(Invalid.class, () -> accounts.choose("01ENTRAMITE")).field());
+        assertEquals("account", assertThrows(Invalid.class, () -> accounts.choose("01NOEXISTE")).field());
+        assertEquals("account", assertThrows(Invalid.class, () -> accounts.choose("")).field());
+        assertEquals("", accounts.receivingId());
+    }
+
+    @Test
+    void everyPendingAccountIsFollowedNotOnlyTheLatest() {
+        pey.nextBankId = "01VIEJAPEND";
+        accounts.register("Ana López", CLABE, "PERSON");
+        pey.nextBankId = "01NUEVAACT";
+        accounts.register("Cuenta De Prueba", FakePey.clabe("07218000000000002"), "PERSON");
+        accounts.activated("01NUEVAACT");
+
+        clock.advance(Duration.ofSeconds(61));
+        pey.bankStatus = "ACTIVE";
+        accounts.refreshed();
+        assertEquals(1, pey.count("/bank-account/"), "solo se pregunta por la que sigue en trámite");
+        assertEquals("/bank-account/01VIEJAPEND", pey.last().path());
+        assertEquals("01VIEJAPEND", accounts.ready().orElseThrow().id());
+    }
+
+    @Test
     void aRejectedRegistrationShowsWhyWithoutTheAccountNumber() {
         pey.nextBankId = "01MALA";
         accounts.register("Ana López", CLABE, "PERSON");

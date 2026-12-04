@@ -27,6 +27,10 @@ import mx.vozpagos.storage.DurableFiles;
  *
  * <p>Si se registra otra cuenta mientras hay una activa, la activa sigue recibiendo hasta que la nueva
  * termine su alta: cambiar de cuenta no deja al negocio sin cobrar.
+ *
+ * <p><b>Cuál recibe.</b> La que el negocio eligió ({@link #choose}), mientras esté activa; si no ha elegido,
+ * la activa más nueva. Una cuenta que se activa después <b>no</b> se queda con los cobros por su cuenta:
+ * la app lo avisa ({@link #ready}) y el negocio decide. Así el dinero nunca cambia de destino solo.
  */
 public final class ReceivingAccounts {
 
@@ -51,7 +55,7 @@ public final class ReceivingAccounts {
      * @param ending últimos cuatro dígitos de la CLABE
      */
     public record Entry(String id, String holder, String entity, String bank, String ending, String status,
-                        String error, Instant registeredAt, Instant checkedAt) {
+                        String error, Instant registeredAt, Instant checkedAt, Instant activatedAt) {
 
         public boolean active() {
             return "ACTIVE".equals(status);
@@ -62,7 +66,8 @@ public final class ReceivingAccounts {
         }
 
         Entry with(String newStatus, String newError, Instant when) {
-            return new Entry(id, holder, entity, bank, ending, newStatus, newError, registeredAt, when);
+            Instant active = "ACTIVE".equals(newStatus) ? (activatedAt == null ? when : activatedAt) : null;
+            return new Entry(id, holder, entity, bank, ending, newStatus, newError, registeredAt, when, active);
         }
     }
 
@@ -74,6 +79,9 @@ public final class ReceivingAccounts {
     /** De la más vieja a la más nueva. */
     private final List<Entry> entries = new ArrayList<>();
     private final Deque<Instant> recent = new ArrayDeque<>();
+    /** La cuenta que el negocio eligió para recibir, y cuándo; cadena vacía si no ha elegido. */
+    private String chosenId = "";
+    private Instant chosenAt = Instant.EPOCH;
     private final Path file;
     private final Clock clock;
     private volatile PeyClient client;
@@ -100,14 +108,69 @@ public final class ReceivingAccounts {
         return entries.isEmpty() ? Optional.empty() : Optional.of(entries.get(entries.size() - 1));
     }
 
-    /** La cuenta que está recibiendo los cobros: la activa más nueva. */
+    /** Todas las cuentas registradas, de la más nueva a la más vieja. */
+    public synchronized List<Entry> all() {
+        List<Entry> copy = new ArrayList<>(entries);
+        java.util.Collections.reverse(copy);
+        return copy;
+    }
+
+    /** La cuenta que está recibiendo los cobros: la elegida si sigue activa; si no, la activa más nueva. */
     public synchronized Optional<Entry> receiving() {
+        for (Entry e : entries) {
+            if (e.active() && e.id().equals(chosenId)) {
+                return Optional.of(e);
+            }
+        }
         for (int i = entries.size() - 1; i >= 0; i--) {
             if (entries.get(i).active()) {
                 return Optional.of(entries.get(i));
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Una cuenta que quedó activa después de que se decidió dónde recibir y que no es la que recibe: la app
+     * lo avisa para que el negocio elija. Vacío si no hay nada que decidir.
+     */
+    public synchronized Optional<Entry> ready() {
+        Optional<Entry> now = receiving();
+        if (now.isEmpty()) {
+            return Optional.empty();
+        }
+        Instant decided = now.get().id().equals(chosenId) ? chosenAt : activation(now.get());
+        Entry found = null;
+        for (Entry e : entries) {
+            if (e.active() && !e.id().equals(now.get().id()) && activation(e).isAfter(decided)
+                    && (found == null || activation(e).isAfter(activation(found)))) {
+                found = e;
+            }
+        }
+        return Optional.ofNullable(found);
+    }
+
+    private static Instant activation(Entry e) {
+        return e.activatedAt() == null ? e.registeredAt() : e.activatedAt();
+    }
+
+    /**
+     * El negocio elige cuál de sus cuentas activas recibe los cobros a partir de ahora. Lanza
+     * {@link Invalid} si esa cuenta no existe o todavía no está activa.
+     */
+    public synchronized Entry choose(String id) {
+        for (Entry e : entries) {
+            if (e.id().equals(id)) {
+                if (!e.active()) {
+                    throw new Invalid("account", "Esa cuenta todavía no está activa: no puede recibir.");
+                }
+                chosenId = e.id();
+                chosenAt = clock.instant();
+                save();
+                return e;
+            }
+        }
+        throw new Invalid("account", "No encuentro esa cuenta.");
     }
 
     /** Identificador de Pey de la cuenta que recibe, o cadena vacía si todavía no hay una activa. */
@@ -195,7 +258,8 @@ public final class ReceivingAccounts {
         // La llamada a Pey va fuera del candado: mientras responde, los cobros siguen saliendo.
         PeyClient.BankAccount created = pey.registerBankAccount("SaySo", cleanHolder, cleanClabe, cleanEntity);
         Entry entry = new Entry(created.id(), cleanHolder, cleanEntity, Clabe.bank(cleanClabe),
-                Clabe.ending(cleanClabe), known(created.status()), "", now, now);
+                Clabe.ending(cleanClabe), known(created.status()), "", now, now,
+                "ACTIVE".equals(known(created.status())) ? now : null);
         synchronized (this) {
             entries.add(entry);
             while (entries.size() > KEPT) {
@@ -207,23 +271,28 @@ public final class ReceivingAccounts {
     }
 
     /**
-     * La última cuenta, con su estado al día: si sigue en trámite y ya pasó un minuto desde la última
-     * consulta, se le pregunta a Pey. Si Pey no responde, se devuelve lo último que se supo.
+     * La última cuenta, con todo al día: por cada cuenta que siga en trámite y lleve un minuto sin
+     * consultarse, se le pregunta a Pey. Si Pey no responde, se queda lo último que se supo.
      */
     public Optional<Entry> refreshed() {
-        Optional<Entry> last = latest();
         PeyClient pey = client;
-        if (pey == null || last.isEmpty() || !last.get().waiting()
-                || Duration.between(last.get().checkedAt(), clock.instant()).compareTo(CHECK_EVERY) < 0) {
-            return last;
+        if (pey == null) {
+            return latest();
         }
-        PeyClient.BankAccount seen;
-        try {
-            seen = pey.bankAccount(last.get().id());
-        } catch (PaymentException e) {
-            return last;
+        Instant now = clock.instant();
+        List<Entry> due;
+        synchronized (this) {
+            due = entries.stream().filter(e -> e.waiting()
+                    && Duration.between(e.checkedAt(), now).compareTo(CHECK_EVERY) >= 0).toList();
         }
-        update(last.get().id(), known(seen.status()), seen.errorMessage());
+        for (Entry e : due) {
+            try {
+                PeyClient.BankAccount seen = pey.bankAccount(e.id());
+                update(e.id(), known(seen.status()), seen.errorMessage());
+            } catch (PaymentException failed) {
+                // Se vuelve a intentar en la siguiente consulta.
+            }
+        }
         return latest();
     }
 
@@ -267,12 +336,16 @@ public final class ReceivingAccounts {
             return;
         }
         try {
-            for (JsonNode n : json.readTree(file.toFile()).path("accounts")) {
+            JsonNode root = json.readTree(file.toFile());
+            for (JsonNode n : root.path("accounts")) {
                 entries.add(new Entry(n.path("id").asText(), n.path("holder").asText(), n.path("entity").asText(),
                         n.path("bank").asText(""), n.path("ending").asText(""), known(n.path("status").asText()),
                         n.path("error").asText(""), Instant.parse(n.path("registeredAt").asText()),
-                        Instant.parse(n.path("checkedAt").asText())));
+                        Instant.parse(n.path("checkedAt").asText()),
+                        n.hasNonNull("activatedAt") ? Instant.parse(n.path("activatedAt").asText()) : null));
             }
+            chosenId = root.path("chosen").asText("");
+            chosenAt = root.hasNonNull("chosenAt") ? Instant.parse(root.path("chosenAt").asText()) : Instant.EPOCH;
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("No pude leer la cuenta de cobro en " + file + ": " + e.getMessage(), e);
         }
@@ -283,12 +356,18 @@ public final class ReceivingAccounts {
             return;
         }
         ObjectNode root = json.createObjectNode();
+        if (!chosenId.isEmpty()) {
+            root.put("chosen", chosenId).put("chosenAt", chosenAt.toString());
+        }
         ArrayNode list = root.putArray("accounts");
         for (Entry e : entries) {
-            list.addObject().put("id", e.id()).put("holder", e.holder()).put("entity", e.entity())
+            ObjectNode n = list.addObject().put("id", e.id()).put("holder", e.holder()).put("entity", e.entity())
                     .put("bank", e.bank()).put("ending", e.ending()).put("status", e.status())
                     .put("error", e.error()).put("registeredAt", e.registeredAt().toString())
                     .put("checkedAt", e.checkedAt().toString());
+            if (e.activatedAt() != null) {
+                n.put("activatedAt", e.activatedAt().toString());
+            }
         }
         try {
             if (file.getParent() != null) {

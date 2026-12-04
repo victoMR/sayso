@@ -726,18 +726,23 @@ enabled»). SaySo hace ese trámite: con cobros reales, al entrar pide la cuenta
    abierta (`GET /bank-account/{id}`) y atiende el aviso firmado `bank.account.updated`.
 4. Ya **activa**, cada cobro nuevo lleva su `bankAccountId`. Si se registra otra cuenta, la anterior sigue
    recibiendo hasta que la nueva termine su alta.
+5. Con más de una cuenta activa, el negocio **elige cuál recibe** («Recibir aquí»). Recibe la elegida
+   mientras siga activa; si nadie ha elegido, la activa más nueva. Una cuenta que se activa después de esa
+   decisión **no se queda con los cobros por su cuenta**: la app lo avisa en Cobrar y pregunta. Sirve para
+   probar con otra cuenta mientras la propia termina su alta y volver a la propia con un toque.
 
 | Qué | Cómo |
 |---|---|
 | Ver en qué va | `GET /api/receiving-account` → `{available, canEdit, passwordRequired, state, account}` |
 | Registrar | `POST /api/receiving-account {holder, clabe, entity, password}` |
+| Elegir cuál recibe | `POST /api/receiving-account/choice {id, password}` (solo una cuenta activa del negocio) |
 | Estado en una palabra | `/api/status` → `receiving`: `none`, `pending`, `active` o `error` (`null` en demostración) |
 
 - **La CLABE no se guarda.** Pasa por el servidor una vez, camino a Pey. En `data/agenda/cuenta-cobro.json`
   quedan el identificador que da Pey, el titular, el banco y los últimos cuatro dígitos. No se escribe en el
   log ni en la bitácora, no se devuelve en ninguna respuesta y el formulario se vacía al cerrar. Tampoco pasa
   por la conversación ni por la IA: es un formulario aparte.
-- **Solo la cuenta que abrió el negocio** (la primera que se creó) puede registrar o cambiar la cuenta, y
+- **Solo la cuenta que abrió el negocio** (la primera que se creó) puede registrar una cuenta o elegir cuál recibe, y
   tiene que volver a escribir su contraseña: una sesión abierta en un teléfono prestado no alcanza para
   cambiar a dónde llega el dinero. Cinco contraseñas equivocadas lo pausan cinco minutos; tres registros por
   hora como máximo.

@@ -158,5 +158,45 @@ class ReceivingAccountApiTest {
         mvc.perform(json(post("/api/sessions/" + sid + "/charges").cookie(owner),
                 "{\"amountCentavos\":15000,\"concept\":\"prueba\"}")).andExpect(status().isOk());
         assertEquals("01BANKAPI", PEY.last().body().path("bankAccountId").asText());
+
+        // Otra cuenta se registra y se activa: como nadie eligió, la más nueva es la que recibe.
+        PEY.nextBankId = "01BANKDOS";
+        mvc.perform(json(post("/api/receiving-account").cookie(owner),
+                        form("Ana López", FakePey.clabe("07218000000000005"), PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("active"))
+                .andExpect(jsonPath("$.account.status").value("PENDING"))
+                .andExpect(jsonPath("$.receiving.id").value("01BANKAPI"))
+                .andExpect(jsonPath("$.accounts.length()").value(2))
+                .andExpect(jsonPath("$.accounts[0].id").value("01BANKDOS"));
+        mvc.perform(webhook("{\"type\":\"bank.account.updated\",\"bankAccountId\":\"01BANKDOS\","
+                + "\"codiStatus\":\"ACTIVE\"}", "msg_b3")).andExpect(jsonPath("$.applied").value(true));
+        mvc.perform(get("/api/receiving-account").cookie(owner))
+                .andExpect(jsonPath("$.receiving.id").value("01BANKDOS"))
+                .andExpect(jsonPath("$.accounts[0].receiving").value(true))
+                .andExpect(jsonPath("$.accounts[1].receiving").value(false));
+
+        // Elegir dónde se recibe: solo quien abrió el negocio, con su contraseña, y solo una cuenta activa suya.
+        String choice = "{\"id\":\"01BANKAPI\",\"password\":\"%s\"}";
+        mvc.perform(json(post("/api/receiving-account/choice"), String.format(choice, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(json(post("/api/receiving-account/choice").cookie(other), String.format(choice, PASSWORD)))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/receiving-account/choice").cookie(owner), String.format(choice, "no-es-la-mia-1")))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.field").value("password"));
+        mvc.perform(json(post("/api/receiving-account/choice").cookie(owner),
+                        "{\"id\":\"01AJENA\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.field").value("account"));
+        mvc.perform(get("/api/receiving-account").cookie(owner))
+                .andExpect(jsonPath("$.receiving.id").value("01BANKDOS"));
+
+        mvc.perform(json(post("/api/receiving-account/choice").cookie(owner), String.format(choice, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.receiving.id").value("01BANKAPI"))
+                .andExpect(jsonPath("$.ready").doesNotExist());
+        PEY.nextQrId = "c0b40a0003";
+        mvc.perform(json(post("/api/sessions/" + sid + "/charges").cookie(owner),
+                "{\"amountCentavos\":15000,\"concept\":\"prueba\"}")).andExpect(status().isOk());
+        assertEquals("01BANKAPI", PEY.last().body().path("bankAccountId").asText());
     }
 }

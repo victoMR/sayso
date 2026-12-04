@@ -46,6 +46,12 @@ public class ReceivingAccountController {
         public String password;
     }
 
+    /** Elegir cuál de las cuentas activas recibe. */
+    public static final class ChoiceRequest {
+        public String id;
+        public String password;
+    }
+
     private final ReceivingAccounts receiving;
     private final Accounts accounts;
     private final LoginGate login;
@@ -91,19 +97,9 @@ public class ReceivingAccountController {
             ReceivingAccounts.cleanHolder(form.holder);
             ReceivingAccounts.cleanClabe(form.clabe);
             ReceivingAccounts.cleanEntity(form.entity);
-            if (who.isPresent()) {
-                String key = who.get().email();
-                if (paused(key)) {
-                    return error(HttpStatus.TOO_MANY_REQUESTS, null, "Demasiados intentos. Espera unos minutos.");
-                }
-                if (form.password == null || form.password.isEmpty()) {
-                    return error(HttpStatus.UNPROCESSABLE_ENTITY, "password", "Escribe tu contraseña para confirmar.");
-                }
-                if (accounts.authenticate(key, form.password).isEmpty()) {
-                    failed(key);
-                    return error(HttpStatus.UNPROCESSABLE_ENTITY, "password", "Esa no es tu contraseña.");
-                }
-                failures.remove(key);
+            ResponseEntity<Map<String, Object>> denied = wrongPassword(who, form.password);
+            if (denied != null) {
+                return denied;
             }
             Entry entry = receiving.register(form.holder, form.clabe, form.entity);
             audit.record(new AuditEvent(clock.instant(), settings.demoAccountId(), "RECEIVING_ACCOUNT_REGISTERED",
@@ -123,7 +119,52 @@ public class ReceivingAccountController {
         }
     }
 
+    /** El negocio elige cuál de sus cuentas activas recibe los cobros a partir de ahora. */
+    @PostMapping("/choice")
+    public ResponseEntity<Map<String, Object>> choose(@RequestBody ChoiceRequest form, HttpServletRequest request) {
+        if (!receiving.available()) {
+            return error(HttpStatus.CONFLICT, null, "Los cobros son de demostración: no hace falta una cuenta.");
+        }
+        Optional<Account> who = login.who(request);
+        if (!owner(who)) {
+            return error(HttpStatus.FORBIDDEN, null, "Solo la cuenta que abrió el negocio puede decir dónde se recibe.");
+        }
+        ResponseEntity<Map<String, Object>> denied = wrongPassword(who, form.password);
+        if (denied != null) {
+            return denied;
+        }
+        try {
+            Entry entry = receiving.choose(form.id == null ? "" : form.id);
+            audit.record(new AuditEvent(clock.instant(), settings.demoAccountId(), "RECEIVING_ACCOUNT_CHOSEN",
+                    entry.id(), "OK", "banco=" + (entry.bank().isEmpty() ? "?" : entry.bank())
+                    + " termina=" + entry.ending()));
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body(receiving.latest(), who));
+        } catch (ReceivingAccounts.Invalid e) {
+            return error(HttpStatus.UNPROCESSABLE_ENTITY, e.field(), e.getMessage());
+        }
+    }
+
     // ------------------------------------------------------------------ apoyo
+
+    /** Null si la contraseña es la de quien tiene la sesión (o no hay inicio de sesión); si no, la respuesta. */
+    private ResponseEntity<Map<String, Object>> wrongPassword(Optional<Account> who, String password) {
+        if (who.isEmpty()) {
+            return null;
+        }
+        String key = who.get().email();
+        if (paused(key)) {
+            return error(HttpStatus.TOO_MANY_REQUESTS, null, "Demasiados intentos. Espera unos minutos.");
+        }
+        if (password == null || password.isEmpty()) {
+            return error(HttpStatus.UNPROCESSABLE_ENTITY, "password", "Escribe tu contraseña para confirmar.");
+        }
+        if (accounts.authenticate(key, password).isEmpty()) {
+            failed(key);
+            return error(HttpStatus.UNPROCESSABLE_ENTITY, "password", "Esa no es tu contraseña.");
+        }
+        failures.remove(key);
+        return null;
+    }
 
     /** Con inicio de sesión, solo la primera cuenta; sin él (uso local), quien tenga la app abierta. */
     private boolean owner(Optional<Account> who) {
@@ -140,15 +181,21 @@ public class ReceivingAccountController {
         body.put("canEdit", receiving.available() && owner(who));
         body.put("passwordRequired", who.isPresent());
         body.put("state", receiving.available() ? receiving.state() : "none");
-        latest.ifPresent(e -> body.put("account", describe(e)));
-        // Mientras la cuenta nueva termina su alta, la anterior sigue recibiendo: se dice cuál.
-        receiving.receiving().filter(r -> latest.isPresent() && !r.id().equals(latest.get().id()))
-                .ifPresent(r -> body.put("receiving", describe(r)));
+        Optional<Entry> now = receiving.receiving();
+        String receivingId = now.map(Entry::id).orElse("");
+        latest.ifPresent(e -> body.put("account", describe(e, receivingId)));
+        // La que recibe puede no ser la última: mientras una nueva termina su alta, o porque así se eligió.
+        now.ifPresent(r -> body.put("receiving", describe(r, receivingId)));
+        // Una cuenta que se activó después de decidir dónde recibir: la app pregunta, no cambia sola.
+        receiving.ready().ifPresent(r -> body.put("ready", describe(r, receivingId)));
+        body.put("accounts", receiving.all().stream().map(e -> describe(e, receivingId)).toList());
         return body;
     }
 
-    private static Map<String, Object> describe(Entry e) {
+    private static Map<String, Object> describe(Entry e, String receivingId) {
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", e.id());
+        m.put("receiving", e.id().equals(receivingId));
         m.put("holder", e.holder());
         m.put("entity", e.entity());
         m.put("bank", e.bank());

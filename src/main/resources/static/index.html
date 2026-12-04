@@ -577,11 +577,21 @@
   <p id="bankEmpty" hidden>Todavía no hay una cuenta registrada. La registra quien abrió el negocio en SaySo.</p>
 
   <div id="bankNow" class="bank-now" hidden>
-    <span id="bankChip" class="chip"></span>
-    <b id="bankNowName"></b>
-    <small id="bankNowHolder"></small>
-    <p id="bankNowNote" aria-live="polite"></p>
-    <button id="bankChange" class="btn btn-ghost btn-block" type="button" hidden>Cambiar de cuenta</button>
+    <!-- Una tarjeta por cuenta registrada; la que recibe va marcada -->
+    <ul id="bankList" class="bank-list" aria-live="polite"></ul>
+    <!-- Cambiar dónde se recibe pide la contraseña otra vez -->
+    <form id="bankPick" class="bank-form bank-pick" novalidate hidden>
+      <p id="bankPickText"></p>
+      <div id="bankPickPasswordBox" class="bank-field">
+        <label class="bank-label" for="bankPickPassword">Tu contraseña de SaySo</label>
+        <input id="bankPickPassword" class="field" type="password" autocomplete="current-password" maxlength="72"
+               aria-describedby="bankPickError">
+      </div>
+      <p id="bankPickError" class="bank-error" role="alert" hidden></p>
+      <button id="bankPickGo" class="btn btn-primary btn-block" type="submit">Recibir aquí</button>
+      <button id="bankPickCancel" class="btn btn-ghost btn-block" type="button">Dejarlo como está</button>
+    </form>
+    <button id="bankChange" class="btn btn-ghost btn-block" type="button" hidden>Registrar otra cuenta</button>
   </div>
 
   <form id="bankForm" class="bank-form" novalidate hidden>

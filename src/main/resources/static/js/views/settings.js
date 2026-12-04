@@ -63,13 +63,15 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
     $('setBankRow').hidden = !(money && money.available);
     if (money && money.available) {
       const at = money.account;
+      const into = money.receiving;
       const waiting = at && (at.status === 'PENDING' || at.status === 'PROCESSING');
+      // Si ya hay una cuenta recibiendo, se dice cuál; de la última solo se avisa si sigue en trámite.
       $('setBankState').textContent = !at ? 'Sin registrar: todavía no puedes cobrar.'
-        : at.status === 'ACTIVE' ? `${accountName(at)} · activa.`
+        : into ? `${accountName(into)} · recibe tus cobros.${waiting ? ' Otra en trámite.' : ''}`
           : waiting ? `${accountName(at)} · en trámite con Banxico.`
             : `${accountName(at)} · no se pudo dar de alta.`;
-      const urgent = money.canEdit && (!at || at.status === 'ERROR');
-      $('setBank').textContent = !urgent ? 'Ver' : at ? 'Revisar' : 'Registrar';
+      const urgent = money.canEdit && (!at || (!into && at.status === 'ERROR') || Boolean(money.ready));
+      $('setBank').textContent = !urgent ? 'Ver' : !at ? 'Registrar' : money.ready ? 'Elegir' : 'Revisar';
       $('setBank').className = `btn ${urgent ? 'btn-primary' : 'btn-ghost'} btn-sm`;
     }
 

@@ -1,5 +1,6 @@
-// «Dónde recibes»: la cuenta bancaria del negocio. Se escribe la CLABE una vez, SaySo la registra para CoDi
-// y aquí se ve en qué va el alta. La CLABE no se guarda en el navegador ni se queda en el formulario.
+// «Dónde recibes»: las cuentas bancarias del negocio. Se escribe la CLABE una vez, SaySo la registra para
+// CoDi y aquí se ve en qué va el alta de cada una y cuál recibe los cobros. La CLABE no se guarda en el
+// navegador ni se queda en el formulario.
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
@@ -12,6 +13,7 @@ const BANKS = {
 };
 
 const digitsOf = (raw) => String(raw || '').replace(/[\s-]/g, '');
+const isWaiting = (account) => account.status === 'PENDING' || account.status === 'PROCESSING';
 
 /** El último dígito de una CLABE se calcula con los otros 17: así se nota un número mal copiado. */
 function checkDigitOk(clabe) {
@@ -26,7 +28,7 @@ export function accountName(account) {
 }
 
 /**
- * @param {{onChange:(info:object|null)=>void}} deps onChange recibe lo último que se sabe de la cuenta
+ * @param {{onChange:(info:object|null)=>void}} deps onChange recibe lo último que se sabe de las cuentas
  */
 export function createBank({ onChange }) {
   const sheet = $('bankSheet');
@@ -35,6 +37,7 @@ export function createBank({ onChange }) {
   let info = null;
   let editing = false;
   let sending = false;
+  let picking = null; // la cuenta que se está por elegir para recibir
 
   async function refresh() {
     try { info = await api.receivingAccount(); } catch (e) { /* se queda lo último que se supo */ }
@@ -86,41 +89,79 @@ export function createBank({ onChange }) {
     return on ? on.dataset.entity : 'PERSON';
   }
 
-  function render() {
-    const account = info && info.account;
-    const showForm = Boolean(info && info.canEdit && (editing || !account));
-    $('bankNow').hidden = !account || showForm;
-    $('bankForm').hidden = !showForm;
-    $('bankEmpty').hidden = Boolean(account) || showForm;
+  /** La tarjeta de una cuenta: su estado, a nombre de quién y, si puede recibir y no recibe, el botón. */
+  function card(account) {
+    const li = document.createElement('li');
+    li.className = 'bank-card';
+    li.dataset.receiving = String(Boolean(account.receiving));
+    const chip = document.createElement('span');
+    chip.className = `chip ${account.receiving || account.status === 'ACTIVE' ? 'chip-ok'
+      : isWaiting(account) ? 'chip-warn' : 'chip-bad'}`;
+    chip.textContent = account.receiving ? 'Recibe tus cobros' : account.status === 'ACTIVE' ? 'Activa'
+      : isWaiting(account) ? 'En trámite' : 'No se pudo dar de alta';
+    const name = document.createElement('b');
+    name.textContent = accountName(account);
+    const holder = document.createElement('small');
+    holder.textContent = `A nombre de ${account.holder}`;
+    li.append(chip, name, holder);
 
-    if (account && !showForm) {
-      const chip = $('bankChip');
-      const waiting = account.status === 'PENDING' || account.status === 'PROCESSING';
-      chip.className = `chip ${account.status === 'ACTIVE' ? 'chip-ok' : waiting ? 'chip-warn' : 'chip-bad'}`;
-      chip.textContent = account.status === 'ACTIVE' ? 'Activa' : waiting ? 'En trámite' : 'No se pudo dar de alta';
-      $('bankNowName').textContent = accountName(account);
-      $('bankNowHolder').textContent = `A nombre de ${account.holder}`;
-      let note;
-      if (account.status === 'ACTIVE') {
-        note = 'Aquí cae lo que cobras con CoDi.';
-      } else if (waiting) {
-        note = 'Banxico tarda hasta 5 días hábiles en darla de alta. SaySo revisa sola: cuando quede activa lo verás aquí.';
-        note += info.receiving ? ` Mientras tanto sigues recibiendo en ${accountName(info.receiving)}.`
-          : ' Hasta entonces no puedes generar cobros.';
-      } else {
-        note = account.error || 'El banco o Banxico la rechazaron. Revisa el nombre del titular y la CLABE.';
+    let note = '';
+    if (isWaiting(account)) {
+      note = 'Banxico tarda hasta 5 días hábiles en darla de alta. SaySo revisa sola: cuando quede activa lo verás aquí.';
+    } else if (account.status === 'ERROR') {
+      note = account.error || 'El banco o Banxico la rechazaron. Revisa el nombre del titular y la CLABE.';
+    }
+    if (note) {
+      const p = document.createElement('p');
+      p.textContent = note;
+      li.append(p);
+    }
+    if (info.canEdit && account.status === 'ACTIVE' && !account.receiving) {
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'btn btn-primary btn-sm';
+      pick.textContent = 'Recibir aquí';
+      pick.addEventListener('click', () => {
+        picking = account;
+        showPickError('');
+        render();
+        if (info.passwordRequired) { $('bankPickPassword').focus(); } else { $('bankPickGo').focus(); }
+      });
+      li.append(pick);
+    }
+    return li;
+  }
+
+  function showPickError(message) {
+    $('bankPickError').textContent = message;
+    $('bankPickError').hidden = !message;
+  }
+
+  function render() {
+    const accounts = (info && info.accounts) || [];
+    const showForm = Boolean(info && info.canEdit && (editing || accounts.length === 0));
+    $('bankNow').hidden = accounts.length === 0 || showForm;
+    $('bankForm').hidden = !showForm;
+    $('bankEmpty').hidden = accounts.length > 0 || showForm;
+
+    if (accounts.length > 0 && !showForm) {
+      $('bankList').replaceChildren(...accounts.map(card));
+      $('bankList').hidden = Boolean(picking);
+      $('bankPick').hidden = !picking;
+      if (picking) {
+        $('bankPickText').textContent = `Lo que cobres a partir de ahora caerá en ${accountName(picking)}, a nombre de ${picking.holder}.`;
+        $('bankPickPasswordBox').hidden = !info.passwordRequired;
+        $('bankPickGo').disabled = sending;
+        $('bankPickGo').textContent = sending ? 'Cambiando…' : 'Recibir aquí';
       }
-      $('bankNowNote').textContent = note;
-      $('bankChange').hidden = !info.canEdit;
-      $('bankChange').textContent = account.status === 'ACTIVE' ? 'Cambiar de cuenta'
-        : waiting ? 'Corregir la cuenta' : 'Intentar otra vez';
+      $('bankChange').hidden = !info.canEdit || Boolean(picking);
     }
 
     if (showForm) {
       $('bankPasswordBox').hidden = !info.passwordRequired;
       $('bankSubmit').disabled = sending;
       $('bankSubmit').textContent = sending ? 'Registrando…' : 'Registrar cuenta';
-      $('bankCancel').hidden = !account;
+      $('bankCancel').hidden = accounts.length === 0;
       paintClabeHint();
     }
   }
@@ -129,12 +170,15 @@ export function createBank({ onChange }) {
     // Nada sensible se queda escrito: ni la CLABE ni la contraseña.
     $('bankClabe').value = '';
     $('bankPassword').value = '';
+    $('bankPickPassword').value = '';
     for (const id of FIELDS) { showError(id, ''); }
     $('bankFormError').hidden = true;
+    showPickError('');
   }
 
   async function open() {
     editing = false;
+    picking = null;
     clearForm();
     render();
     sheet.showModal();
@@ -184,10 +228,38 @@ export function createBank({ onChange }) {
     }
   }
 
+  async function pick(event) {
+    event.preventDefault();
+    if (sending || !picking) { return; }
+    if (info.passwordRequired && !$('bankPickPassword').value) {
+      showPickError('Escribe tu contraseña para confirmar.');
+      $('bankPickPassword').focus();
+      return;
+    }
+    sending = true;
+    showPickError('');
+    render();
+    try {
+      info = await api.chooseReceivingAccount(picking.id, info.passwordRequired ? $('bankPickPassword').value : undefined);
+      sending = false;
+      picking = null;
+      clearForm();
+      onChange(info);
+      render();
+    } catch (e) {
+      sending = false;
+      render();
+      showPickError(e.message || 'No se pudo cambiar. Inténtalo otra vez.');
+      if (info.passwordRequired) { $('bankPickPassword').select(); }
+    }
+  }
+
   $('bankClose').addEventListener('click', () => sheet.close());
   sheet.addEventListener('click', (e) => { if (e.target === sheet) { sheet.close(); } });
   sheet.addEventListener('close', clearForm);
   $('bankForm').addEventListener('submit', submit);
+  $('bankPick').addEventListener('submit', pick);
+  $('bankPickCancel').addEventListener('click', () => { picking = null; clearForm(); render(); });
   $('bankChange').addEventListener('click', () => { editing = true; render(); $('bankHolder').focus(); });
   $('bankCancel').addEventListener('click', () => { editing = false; clearForm(); render(); });
   $('bankEntity').addEventListener('click', (e) => {

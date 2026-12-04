@@ -17,7 +17,7 @@ import { createDesk } from './views/desk.js';
 import { createTeam } from './views/team.js';
 import { createCash } from './views/cash.js';
 import { createSettings, homeSection } from './views/settings.js';
-import { createBank } from './views/bank.js';
+import { accountName, createBank } from './views/bank.js';
 import { requireAccount, signOut } from './account.js';
 
 // Antes que nada: si hay que entrar con cuenta y nadie ha entrado, esta página manda a la puerta.
@@ -458,17 +458,20 @@ const bank = createBank({
   onChange: (money) => {
     // El aviso en Cobrar sale mientras no haya una cuenta activa recibiendo.
     const now = money && money.available ? money.state : 'active';
-    // En trámite se vuelve a preguntar cada minuto: cuando Banxico la active, el aviso se quita solo.
+    // Mientras haya una cuenta en trámite se vuelve a preguntar cada minuto: el aviso cambia solo.
+    const waiting = Boolean(money && (money.accounts || []).some((a) => a.status === 'PENDING' || a.status === 'PROCESSING'));
     clearTimeout(bankTimer);
-    if (now === 'pending') { bankTimer = setTimeout(() => bank.refresh(), 60000); }
-    $('bankPrompt').hidden = now === 'active';
+    if (waiting) { bankTimer = setTimeout(() => bank.refresh(), 60000); }
+    // Una cuenta que se activó después: no recibe sola, se pregunta.
+    const ready = money && money.available ? money.ready : null;
+    $('bankPrompt').hidden = now === 'active' && !ready;
     const text = $('bankPromptText');
     text.textContent = '';
     const lead = document.createElement('b');
-    lead.textContent = now === 'pending' ? 'Tu cuenta está en trámite' : now === 'error'
-      ? 'Tu cuenta no se pudo dar de alta' : 'Di dónde recibes';
-    text.append(lead, now === 'pending' ? ': Banxico tarda hasta 5 días hábiles' : now === 'error'
-      ? ': revísala para poder cobrar' : ' para poder cobrar');
+    lead.textContent = ready ? `${accountName(ready)} ya está activa` : now === 'pending' ? 'Tu cuenta está en trámite'
+      : now === 'error' ? 'Tu cuenta no se pudo dar de alta' : 'Di dónde recibes';
+    text.append(lead, ready ? ': elige si recibes ahí' : now === 'pending' ? ': Banxico tarda hasta 5 días hábiles'
+      : now === 'error' ? ': revísala para poder cobrar' : ' para poder cobrar');
   }
 });
 $('bankPrompt').addEventListener('click', () => bank.open());
