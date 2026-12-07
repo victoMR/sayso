@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="description" content="Aviso de privacidad de SaySo: qué datos guarda, para qué, con quién se comparten y cómo pedir que se borren.">
+<title>Aviso de privacidad · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/privacidad.css">
+</head>
+<body class="legal-page">
+<!-- Aviso de privacidad: página fija, sin llamadas al servidor, abierta sin cuenta. Todo lo que dice
+     es lo que la app hace hoy; si cambia el tratamiento de datos, cambia aquí la fecha y el texto. -->
+<div class="legal">
+  <header class="legal-top">
+    <a class="brand" href="/" aria-label="SaySo, abrir la app">Say<b>So</b></a>
+    <a class="legal-back" href="entrar.html">Volver a entrar</a>
+  </header>
+
+  <main>
+    <p class="legal-kicker">Aviso de privacidad</p>
+    <h1>Qué datos guarda SaySo y qué hace con ellos.</h1>
+    <p class="legal-lead">SaySo es un prototipo para cobrar con CoDi, hecho para el Hackatón México 2026. Esta
+      página dice, sin rodeos, qué información tuya toca la app. Última actualización: 7 de diciembre de 2026.</p>
+
+    <section aria-labelledby="quien">
+      <h2 id="quien">Quién es responsable</h2>
+      <p>El equipo de SaySo, que mantiene esta demostración. Trata tus datos conforme a la Ley Federal de
+        Protección de Datos Personales en Posesión de los Particulares.</p>
+    </section>
+
+    <section aria-labelledby="datos">
+      <h2 id="datos">Qué datos se guardan</h2>
+      <dl class="legal-list">
+        <div>
+          <dt>Tu cuenta</dt>
+          <dd>Nombre, correo y contraseña. La contraseña no se guarda: solo queda una huella matemática de ella
+            (PBKDF2) con la que se comprueba que es la tuya.</dd>
+        </div>
+        <div>
+          <dt>Tu voz <span class="legal-tag">dato sensible</span></dt>
+          <dd>Al registrar tu voz grabas tres muestras. El modelo las convierte en una <b>huella</b> (una lista de
+            números) y <b>el audio se descarta</b>: no se guarda en ningún momento. La huella queda cifrada
+            (AES-256-GCM) en un archivo con nombre anónimo. Solo sirve para comprobar que eres tú quien confirma un
+            envío. En esta demostración todas las cuentas comparten una sola huella.</dd>
+        </div>
+        <div>
+          <dt>Lo que dices o escribes</dt>
+          <dd>El navegador convierte tu voz en texto con su propio servicio de reconocimiento (en Chrome lo hace
+            Google; en Safari, Apple), y SaySo recibe solo ese texto. Para entender frases libres, el texto se manda a
+            un modelo de IA (Groq y, de respaldo, Claude). Antes de mandarlo, SaySo retira los números de celular, y
+            los nombres de la libreta de fiado los resuelven reglas dentro de SaySo, no la IA. Ni el texto ni el
+            audio se guardan en la bitácora.</dd>
+        </div>
+        <div>
+          <dt>Tus cobros</dt>
+          <dd>Monto, concepto, estado y fecha de cada cobro, y las ventas, el fiado y los pedidos que registres.
+            Sirven para mostrarte tu historial y tus cortes.</dd>
+        </div>
+        <div>
+          <dt>Tu cuenta bancaria</dt>
+          <dd>Para recibir cobros escribes tu CLABE una sola vez. Se manda a Pey para darla de alta en CoDi y
+            <b>SaySo no la guarda completa</b>: solo el banco, los últimos cuatro dígitos y el nombre del titular.</dd>
+        </div>
+        <div>
+          <dt>Quien te paga</dt>
+          <dd>SaySo no recibe los datos bancarios de quien paga un código de CoDi. Solo se entera de si el cobro se
+            pagó, por el aviso que manda Pey.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="para">
+      <h2 id="para">Para qué se usan</h2>
+      <p>Para que puedas entrar, cobrar, ver lo que vendiste y confirmar envíos con tu voz. No se venden, no se
+        usan para publicidad y no se mezclan con otros servicios.</p>
+    </section>
+
+    <section aria-labelledby="quienes">
+      <h2 id="quienes">Con quién se comparten</h2>
+      <ul class="legal-bullets">
+        <li><b>Pey</b>, que genera los cobros de CoDi y da de alta tu cuenta bancaria.</li>
+        <li><b>Groq y Claude (Anthropic)</b>, que reciben el texto de lo que dices, sin celulares, para entenderlo.</li>
+        <li><b>Tu navegador y su proveedor de voz</b>, que transcriben lo que dices antes de que llegue a SaySo.</li>
+        <li><b>Google Fonts</b>, de donde se descargan las tipografías: Google ve la dirección IP de tu visita.</li>
+      </ul>
+      <p>No se comparten con nadie más, salvo que una autoridad lo exija conforme a la ley.</p>
+    </section>
+
+    <section aria-labelledby="cuanto">
+      <h2 id="cuanto">Cuánto tiempo se guardan</h2>
+      <p>Las cuentas divididas por link caducan a los 3 días, las cooperachas a los 14, y los pedidos y las ventas
+        en efectivo a los 35. Tu cuenta, tu historial de cobros y tu huella de voz se conservan mientras no pidas
+        borrarlos.</p>
+    </section>
+
+    <section aria-labelledby="derechos">
+      <h2 id="derechos">Tus derechos</h2>
+      <p>Puedes pedir ver, corregir o borrar tus datos, o dejar de usarlos (derechos ARCO). Pídelo a quien te dio la
+        invitación a esta demostración, o por la sección de preguntas del Portal del Hackatón si eres parte del
+        jurado. Para <b>borrar tu huella de voz</b>, pídelo igual: en la demostración el botón «Borrar» de Ajustes
+        está apagado a propósito, para que nadie pueda reemplazar la voz registrada. El equipo la borra y te
+        avisa.</p>
+    </section>
+
+    <section aria-labelledby="seguridad">
+      <h2 id="seguridad">Cómo se cuidan</h2>
+      <p>Todo viaja por HTTPS. Las huellas van cifradas, las llaves de los proveedores no están en el código ni en
+        tu navegador, y la bitácora nunca registra audio, huellas ni lo que dijiste. Solo se usa una cookie, la de tu
+        sesión, que SaySo necesita para reconocerte.</p>
+    </section>
+
+    <section aria-labelledby="cambios">
+      <h2 id="cambios">Si esto cambia</h2>
+      <p>Cualquier cambio se publica aquí, con una fecha nueva.</p>
+    </section>
+  </main>
+
+  <footer class="legal-foot">
+    <a href="conoce.html">Qué es SaySo</a>
+    <a href="guia.html">Cómo se usa</a>
+  </footer>
+</div>
+</body>
+</html>

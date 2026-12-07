@@ -83,3 +83,5 @@
 @media (min-width: 940px) and (max-height: 760px) {
   .door-phone { display: none; }
 }
+
+.door .fine a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }

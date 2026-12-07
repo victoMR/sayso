@@ -29,3 +29,6 @@ application-local.properties
 
 # Agenda de cobros recurrentes (datos de la cuenta)
 /data/agenda/
+
+# Textos de la entrega al Hackatón (llevan credenciales del jurado)
+/entrega/

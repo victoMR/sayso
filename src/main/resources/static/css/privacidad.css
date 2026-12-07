@@ -1,0 +1,31 @@
+/* Aviso de privacidad: una columna de lectura. Usa las variables de app.css. */
+
+.legal-page { background: var(--canvas); color: var(--ink); }
+.legal { max-width: 720px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 20px 56px; }
+.legal a:not(.btn) { color: inherit; text-underline-offset: 3px; }
+
+.legal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.legal-top .brand { text-decoration: none; }
+.legal-back { font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.legal-back:hover { color: var(--ink); }
+
+.legal-kicker { margin: 7vh 0 12px; font-weight: 600; color: var(--ink-2); }
+.legal h1 { margin: 0; font: 700 clamp(32px, 7vw, 52px)/1.02 var(--f-display); letter-spacing: -.035em; text-wrap: balance; }
+.legal-lead { margin: 18px 0 8px; font-size: 18px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+
+.legal section { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.legal h2 { margin: 0 0 12px; font: 700 24px/1.15 var(--f-display); letter-spacing: -.02em; }
+.legal p { margin: 0 0 12px; line-height: 1.55; text-wrap: pretty; }
+
+.legal-list { display: grid; gap: 18px; margin: 0; }
+.legal-list dt { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.legal-list dd { margin: 4px 0 0; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.legal-list dd b, .legal-bullets b { color: var(--ink); }
+.legal-tag {
+  padding: 2px 9px; border-radius: var(--r-pill); font-size: 12.5px; font-weight: 600;
+  background: var(--warn-bg); color: var(--warn);
+}
+
+.legal-bullets { display: grid; gap: 8px; margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
+
+.legal-foot { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 40px; font-size: 14px; font-weight: 600; }
