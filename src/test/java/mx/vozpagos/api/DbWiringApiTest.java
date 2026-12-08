@@ -44,7 +44,7 @@ class DbWiringApiTest {
     @Test
     void lasMigracionesDejaronTodasLasTablas() {
         for (String table : new String[] {"accounts", "sessions", "receiving_accounts", "receiving_choice", "audit_events",
-                "lockouts", "ledger_charges", "ledger_external_payments", "ledger_practice", "store_documents"}) {
+                "lockouts", "ledger_charges", "ledger_external_payments", "ledger_practice", "store_documents", "voiceprints"}) {
             assertThat(db.jdbc().queryForObject("SELECT COUNT(*) FROM " + table, Integer.class)).isNotNull();
         }
         assertThat(db.jdbc().queryForObject("SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"success\" = TRUE",

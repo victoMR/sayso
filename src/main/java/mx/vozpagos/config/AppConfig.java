@@ -105,7 +105,8 @@ public class AppConfig {
      * Dónde viven las huellas de voz. Con carpeta configurada van a disco cifradas; cada modo de
      * verificación usa su propia subcarpeta porque sus huellas no son intercambiables.
      */
-    private mx.vozpagos.voice.VoiceprintStore voiceprintStore(String mode, String dir, String key, String keyFile) {
+    private mx.vozpagos.voice.VoiceprintStore voiceprintStore(String mode, String dir, String key, String keyFile,
+            Db database) {
         if (dir.isBlank()) {
             log.info("Huellas de voz solo en memoria: se pierden al reiniciar.");
             return new InMemoryVoiceprintStore();
@@ -113,9 +114,11 @@ public class AppConfig {
         byte[] aes = key.isBlank()
                 ? mx.vozpagos.voice.EncryptedFileVoiceprintStore.loadOrCreateKey(Path.of(keyFile))
                 : mx.vozpagos.voice.EncryptedFileVoiceprintStore.decodeKey(key);
-        log.info("Huellas de voz cifradas en {} (llave: {}).", dir,
+        log.info("Huellas de voz cifradas {} (llave: {}).",
+                database != null ? "en la base de datos (las de " + dir + " se pasan al usarse)" : "en " + dir,
                 key.isBlank() ? "archivo " + keyFile : "variable de entorno");
-        return new mx.vozpagos.voice.EncryptedFileVoiceprintStore(Path.of(dir).resolve(mode.toLowerCase()), aes);
+        return new mx.vozpagos.voice.EncryptedFileVoiceprintStore(Path.of(dir).resolve(mode.toLowerCase()), aes,
+                database);
     }
 
     /** La cuenta bancaria donde el negocio recibe sus cobros. Con cobros de demostración no se usa. */
@@ -171,17 +174,18 @@ public class AppConfig {
             @Value("${vozpagos.voice.min-enroll-samples:3}") int minEnrollSamples,
             @Value("${vozpagos.voice.store.dir:data/enrollments}") String storeDir,
             @Value("${vozpagos.voice.store.key:}") String storeKey,
-            @Value("${vozpagos.voice.store.key-file:config/voz.key}") String storeKeyFile) {
+            @Value("${vozpagos.voice.store.key-file:config/voz.key}") String storeKeyFile,
+            ObjectProvider<Db> db) {
         if ("onnx".equalsIgnoreCase(mode)) {
             log.info("Verificación de voz con modelo ONNX.");
             return new OnnxSpeakerVerifier(Path.of(modelPath), threshold, minEnrollSamples,
-                    voiceprintStore("onnx", storeDir, storeKey, storeKeyFile));
+                    voiceprintStore("onnx", storeDir, storeKey, storeKeyFile, db.getIfAvailable()));
         }
         if (!"fake".equalsIgnoreCase(mode)) {
             throw new IllegalStateException("vozpagos.voice.mode debe ser 'fake' u 'onnx'");
         }
         log.warn("*** VERIFICACIÓN DE VOZ EN MODO DEMO (fake): NO ES SEGURA, acepta casi cualquier voz. ***");
-        return new FakeSpeakerVerifier(voiceprintStore("fake", storeDir, storeKey, storeKeyFile));
+        return new FakeSpeakerVerifier(voiceprintStore("fake", storeDir, storeKey, storeKeyFile, db.getIfAvailable()));
     }
 
     @Bean

@@ -17,4 +17,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_practice          TO 'sayso
 -- Fase 2: el estado de los almacenes. La app guarda y actualiza registros, pero no puede borrarlos.
 GRANT SELECT, INSERT, UPDATE                 ON sayso.store_documents          TO 'sayso_app'@'127.0.0.1';
 
+-- Fase 3: huellas de voz (solo texto cifrado). Borrar una huella debe poder hacerse de verdad.
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.voiceprints              TO 'sayso_app'@'127.0.0.1';
+
 FLUSH PRIVILEGES;

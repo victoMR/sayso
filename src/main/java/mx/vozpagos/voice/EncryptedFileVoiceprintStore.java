@@ -15,6 +15,7 @@ import java.util.Optional;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import mx.vozpagos.storage.Db;
 import mx.vozpagos.storage.DurableFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,10 @@ import org.slf4j.LoggerFactory;
  * <p>Qué se guarda: solo la huella (el vector que sale del modelo), nunca el audio. Un archivo por
  * persona, con nombre derivado del identificador (un hash), de modo que la carpeta no dice de quién es
  * cada huella. El identificador va atado al cifrado: una huella copiada al archivo de otra persona no abre.
+ *
+ * <p>Con base de datos (MariaDB) el mismo texto cifrado se guarda en la tabla {@code voiceprints}, con la misma
+ * llave y el mismo atado al identificador; las huellas que ya estaban en archivos se pasan a la base cuando
+ * alguien las usa por primera vez. Un volcado de la base solo contiene texto cifrado: la llave sigue aparte.
  *
  * <p>La llave vive aparte de las huellas (otra carpeta, o una variable de entorno). Esto protege una
  * copia suelta de la carpeta de huellas o un respaldo; NO protege contra quien controla el servidor,
@@ -42,14 +47,63 @@ public class EncryptedFileVoiceprintStore implements VoiceprintStore {
     private final Path dir;
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
+    private final Db db;
+    /** «fake» u «onnx»: sus huellas no son intercambiables, así que no comparten registro. */
+    private final String scope;
 
     /** @param key llave AES de 32 bytes */
     public EncryptedFileVoiceprintStore(Path dir, byte[] key) {
+        this(dir, key, null);
+    }
+
+    /**
+     * @param db la base de datos: si hay, las huellas viven ahí y {@code dir} solo se lee para pasar las de antes
+     */
+    public EncryptedFileVoiceprintStore(Path dir, byte[] key, Db db) {
+        this.db = db;
+        this.scope = dir.getFileName() == null ? "huellas" : dir.getFileName().toString();
         if (key == null || key.length != KEY_BYTES) {
             throw new IllegalArgumentException("La llave de las huellas de voz debe medir 32 bytes");
         }
         this.dir = dir;
         this.key = new SecretKeySpec(key.clone(), "AES");
+        if (db != null) {
+            importLegacyFiles();
+        }
+    }
+
+    /**
+     * Pasa a la base las huellas que estaban en archivos. El nombre del archivo ya es el identificador
+     * derivado (user_hash), así que no hace falta saber de quién es cada una. Las que ya están en la base no se
+     * tocan, y los archivos quedan donde estaban (respaldo) hasta que esa persona borre su voz.
+     */
+    private void importLegacyFiles() {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        int imported = 0;
+        try (var files = Files.list(dir)) {
+            for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".huella")).toList()) {
+                String hash = file.getFileName().toString().replace(".huella", "");
+                if (!hash.matches("[0-9a-f]{32}")) {
+                    continue;
+                }
+                Integer there = db.jdbc().queryForObject(
+                        "SELECT COUNT(*) FROM voiceprints WHERE scope = ? AND user_hash = ?", Integer.class, scope, hash);
+                if (there != null && there > 0) {
+                    continue;
+                }
+                db.jdbc().update("INSERT INTO voiceprints (scope, user_hash, sealed, updated_at) VALUES (?, ?, ?, ?)",
+                        scope, hash, readFile(file), java.sql.Timestamp.from(java.time.Instant.now()));
+                imported++;
+            }
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalStateException("No se pudieron pasar las huellas de voz a la base de datos: "
+                    + e.getMessage(), e);
+        }
+        if (imported > 0) {
+            log.info("Huellas de voz pasadas de archivos a la base de datos: {}.", imported);
+        }
     }
 
     /**
@@ -109,6 +163,10 @@ public class EncryptedFileVoiceprintStore implements VoiceprintStore {
             byte[] sealed = cipher(Cipher.ENCRYPT_MODE, iv, userId).doFinal(plain.array());
             ByteBuffer out = ByteBuffer.allocate(1 + IV_BYTES + sealed.length);
             out.put(VERSION).put(iv).put(sealed);
+            if (db != null) {
+                saveDb(userId, out.array());
+                return;
+            }
             Files.createDirectories(dir);
             Path tmp = Files.createTempFile(dir, "huella", ".tmp");
             Files.write(tmp, out.array());
@@ -128,14 +186,19 @@ public class EncryptedFileVoiceprintStore implements VoiceprintStore {
             return Optional.empty();
         }
         Path file = fileOf(userId);
-        if (!Files.exists(file)) {
+        byte[] stored;
+        try {
+            stored = db != null ? loadDb(userId, file) : (Files.exists(file) ? readFile(file) : null);
+        } catch (IOException e) {
+            log.warn("Hay una huella de voz guardada que no se pudo leer ({}). Hay que registrar la voz de nuevo.",
+                    e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+        if (stored == null) {
             return Optional.empty();
         }
         try {
-            if (Files.size(file) > MAX_FILE_BYTES) {
-                throw new IOException("archivo demasiado grande");
-            }
-            ByteBuffer in = ByteBuffer.wrap(Files.readAllBytes(file));
+            ByteBuffer in = ByteBuffer.wrap(stored);
             if (in.remaining() < 1 + IV_BYTES + TAG_BITS / 8 + Float.BYTES || in.get() != VERSION) {
                 throw new IOException("formato desconocido");
             }
@@ -166,9 +229,71 @@ public class EncryptedFileVoiceprintStore implements VoiceprintStore {
             return;
         }
         try {
+            if (db != null) {
+                try {
+                    db.jdbc().update("DELETE FROM voiceprints WHERE scope = ? AND user_hash = ?", scope, hashOf(userId));
+                } catch (RuntimeException e) {
+                    DurableFiles.storeFailed("voiceprints", e);
+                    throw new IllegalStateException("No se pudo borrar la huella de voz", e);
+                }
+                DurableFiles.storeSaved("voiceprints");
+            }
+            // También el archivo de antes: si no, volvería a la base la primera vez que se use esa voz.
             Files.deleteIfExists(fileOf(userId));
         } catch (IOException e) {
             throw new IllegalStateException("No se pudo borrar la huella de voz", e);
+        }
+    }
+
+    // ------------------------------------------------------------------ base de datos
+
+    private void saveDb(String userId, byte[] sealed) {
+        try {
+            db.jdbc().update("INSERT INTO voiceprints (scope, user_hash, sealed, updated_at) VALUES (?, ?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE sealed = VALUES(sealed), updated_at = VALUES(updated_at)",
+                    scope, hashOf(userId), sealed, java.sql.Timestamp.from(java.time.Instant.now()));
+            DurableFiles.storeSaved("voiceprints");
+        } catch (RuntimeException e) {
+            DurableFiles.storeFailed("voiceprints", e);
+            // Sin esto la persona creería que su voz quedó registrada y la perdería.
+            throw new IllegalStateException("No se pudo guardar la huella de voz", e);
+        }
+    }
+
+    /** El texto cifrado de esa persona; si no está en la base pero sí en un archivo de antes, lo pasa a la base. */
+    private byte[] loadDb(String userId, Path legacy) throws IOException {
+        java.util.List<byte[]> rows;
+        try {
+            rows = db.jdbc().query("SELECT sealed FROM voiceprints WHERE scope = ? AND user_hash = ?",
+                    (rs, i) -> rs.getBytes("sealed"), scope, hashOf(userId));
+        } catch (RuntimeException e) {
+            // Con la base caída no se dice «sin voz registrada»: la persona volvería a registrarse y pisaría la suya.
+            throw new IllegalStateException("No se pudo leer la huella de voz de la base de datos", e);
+        }
+        if (!rows.isEmpty()) {
+            return rows.get(0);
+        }
+        if (!Files.exists(legacy)) {
+            return null;
+        }
+        byte[] fromFile = readFile(legacy);
+        saveDb(userId, fromFile);
+        return fromFile;
+    }
+
+    private static byte[] readFile(Path file) throws IOException {
+        if (Files.size(file) > MAX_FILE_BYTES) {
+            throw new IOException("archivo demasiado grande");
+        }
+        return Files.readAllBytes(file);
+    }
+
+    private static String hashOf(String userId) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(userId.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 16);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
         }
     }
 
