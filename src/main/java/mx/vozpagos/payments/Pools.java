@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 
 /**
@@ -55,7 +56,12 @@ public class Pools {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Pool> pools = new LinkedHashMap<>();
+    private static final RowSync.Table POOLS = RowSync.Table.of("pools", "token");
+    private static final RowSync.Table GIFTS = RowSync.Table.of("pool_gifts", "pool_token", "charge_id");
+
     private final Snapshot snap;
+    /** Las tablas donde vive este almacén; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final Clock clock;
     private final long maxCentavos;
 
@@ -67,6 +73,7 @@ public class Pools {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Pools(Path file, Clock clock, long maxCentavos, Db db) {
         this.snap = Snapshot.of("pools", "las cooperachas", file, db);
+        this.rows = db == null ? null : new RowSync(db, "pools", POOLS, GIFTS);
         this.clock = clock;
         this.maxCentavos = maxCentavos;
         load();
@@ -183,6 +190,62 @@ public class Pools {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !pools.isEmpty()) {
+            save(); // pasa las cooperachas de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            Map<String, List<Gift>> gifts = new LinkedHashMap<>();
+            for (Map<String, Object> r : rows.read(GIFTS, "pool_token, ordinal")) {
+                gifts.computeIfAbsent((String) r.get("pool_token"), k -> new ArrayList<>()).add(new Gift(
+                        (String) r.get("charge_id"), (String) r.get("name"),
+                        ((Number) r.get("amount_centavos")).longValue(), flag(r.get("paid")),
+                        (String) r.get("note")));
+            }
+            for (Map<String, Object> r : rows.read(POOLS, "ordinal")) {
+                String token = (String) r.get("token");
+                pools.put(token, new Pool(token, (String) r.get("account_id"), (String) r.get("title"),
+                        ((Number) r.get("goal_centavos")).longValue(),
+                        Instant.ofEpochMilli(((Number) r.get("created_ms")).longValue()),
+                        List.copyOf(gifts.getOrDefault(token, List.of())),
+                        ((Number) r.get("fixed_centavos")).longValue()));
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las cooperachas de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean flag(Object v) {
+        return Boolean.TRUE.equals(v) || (v instanceof Number n && n.intValue() != 0);
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> poolRows = new ArrayList<>();
+        List<Map<String, Object>> giftRows = new ArrayList<>();
+        int ordinal = 0;
+        for (Pool pool : pools.values()) {
+            poolRows.add(RowSync.row("token", pool.token(), "ordinal", ordinal++, "account_id", pool.accountId(),
+                    "title", pool.title(), "goal_centavos", pool.goalCentavos(),
+                    "fixed_centavos", pool.fixedCentavos(), "created_ms", pool.createdAt().toEpochMilli()));
+            int g = 0;
+            for (Gift gift : pool.gifts()) {
+                giftRows.add(RowSync.row("pool_token", pool.token(), "charge_id", gift.chargeId(), "ordinal", g++,
+                        "name", gift.name(), "amount_centavos", gift.amountCentavos(), "paid", gift.paid(),
+                        "note", gift.note() == null ? "" : gift.note()));
+            }
+        }
+        return Map.of("pools", poolRows, "pool_gifts", giftRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -205,6 +268,10 @@ public class Pools {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

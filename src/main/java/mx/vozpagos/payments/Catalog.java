@@ -17,7 +17,9 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import mx.vozpagos.payments.PaymentException.Code;
+import java.util.Map.Entry;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.TextNormalizer;
 
@@ -62,7 +64,12 @@ public class Catalog {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Shop> shops = new LinkedHashMap<>();
+    private static final RowSync.Table SHOPS = RowSync.Table.of("shops", "account_id");
+    private static final RowSync.Table PRODUCTS = RowSync.Table.of("products", "account_id", "id");
+
     private final Snapshot snap;
+    /** Las tablas donde vive el catálogo; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final long maxPriceCentavos;
     private boolean restored;
 
@@ -77,6 +84,7 @@ public class Catalog {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Catalog(Path file, long maxPriceCentavos, Db db) {
         this.snap = Snapshot.of("catalog", "el catálogo", file, db);
+        this.rows = db == null ? null : new RowSync(db, "catalog", SHOPS, PRODUCTS);
         this.maxPriceCentavos = maxPriceCentavos;
         load();
     }
@@ -341,6 +349,53 @@ public class Catalog {
     }
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && restored) {
+            save(); // pasa el catálogo de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            for (Map<String, Object> r : rows.read(SHOPS, "account_id")) {
+                Shop shop = shop((String) r.get("account_id"));
+                shop.token = (String) r.get("token");
+                shop.closed = Boolean.TRUE.equals(r.get("closed")) || Integer.valueOf(1).equals(r.get("closed"));
+            }
+            for (Map<String, Object> r : rows.read(PRODUCTS, "account_id, ordinal")) {
+                Object stock = r.get("stock");
+                shop((String) r.get("account_id")).products.add(new Product((String) r.get("id"),
+                        (String) r.get("name"), ((Number) r.get("price_centavos")).longValue(),
+                        stock == null ? null : ((Number) stock).intValue()));
+            }
+            rows.prime(buildRows());
+            restored = true;
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer el catálogo de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> shopRows = new ArrayList<>();
+        List<Map<String, Object>> productRows = new ArrayList<>();
+        for (Entry<String, Shop> e : shops.entrySet()) {
+            Shop shop = e.getValue();
+            shopRows.add(RowSync.row("account_id", e.getKey(), "token", shop.token, "closed", shop.closed));
+            int ordinal = 0;
+            for (Product p : shop.products) {
+                productRows.add(RowSync.row("account_id", e.getKey(), "id", p.id(), "ordinal", ordinal++,
+                        "name", p.name(), "name_key", TextNormalizer.normalize(p.name()),
+                        "price_centavos", p.priceCentavos(), "stock", p.stock()));
+            }
+        }
+        return Map.of("shops", shopRows, "products", productRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -363,6 +418,10 @@ public class Catalog {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

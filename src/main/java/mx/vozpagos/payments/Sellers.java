@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.TextNormalizer;
 
@@ -40,7 +41,11 @@ public class Sellers {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, List<Seller>> teams = new LinkedHashMap<>();
+    private static final RowSync.Table SELLERS = RowSync.Table.of("sellers", "account_id", "id");
+
     private final Snapshot snap;
+    /** Las tablas donde vive este almacén; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
     public Sellers(Path file) {
@@ -50,6 +55,7 @@ public class Sellers {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Sellers(Path file, Db db) {
         this.snap = Snapshot.of("sellers", "los vendedores", file, db);
+        this.rows = db == null ? null : new RowSync(db, "sellers", SELLERS);
         load();
     }
 
@@ -140,6 +146,41 @@ public class Sellers {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !teams.isEmpty()) {
+            save(); // pasa los vendedores de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            for (Map<String, Object> r : rows.read(SELLERS, "account_id, ordinal")) {
+                team((String) r.get("account_id")).add(new Seller((String) r.get("id"), (String) r.get("name"),
+                        (String) r.get("screen_key")));
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer los vendedores de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> sellerRows = new ArrayList<>();
+        for (Map.Entry<String, List<Seller>> e : teams.entrySet()) {
+            int ordinal = 0;
+            for (Seller s : e.getValue()) {
+                sellerRows.add(RowSync.row("account_id", e.getKey(), "id", s.id(), "ordinal", ordinal++,
+                        "name", s.name(), "name_key", TextNormalizer.normalize(s.name()), "screen_key", s.key()));
+            }
+        }
+        return Map.of("sellers", sellerRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -158,6 +199,10 @@ public class Sellers {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

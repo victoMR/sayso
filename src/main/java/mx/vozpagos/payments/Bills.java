@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 
 /**
@@ -45,7 +46,13 @@ public class Bills {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Bill> bills = new LinkedHashMap<>();
+    private static final RowSync.Table BILLS = RowSync.Table.of("bills", "token");
+    private static final RowSync.Table PARTS = RowSync.Table.of("bill_parts", "token", "idx");
+    private static final RowSync.Table PART_CHARGES = RowSync.Table.of("bill_part_charges", "token", "part_idx", "seq");
+
     private final Snapshot snap;
+    /** Las tablas donde vive este almacén; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final Clock clock;
 
     /** @param file dónde se guardan, o null para tenerlas solo en memoria */
@@ -56,6 +63,7 @@ public class Bills {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Bills(Path file, Clock clock, Db db) {
         this.snap = Snapshot.of("bills", "las cuentas divididas", file, db);
+        this.rows = db == null ? null : new RowSync(db, "bills", BILLS, PARTS, PART_CHARGES);
         this.clock = clock;
         load();
     }
@@ -123,6 +131,70 @@ public class Bills {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !bills.isEmpty()) {
+            save(); // pasa las cuentas de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            Map<String, Map<Integer, List<String>>> charges = new LinkedHashMap<>();
+            for (Map<String, Object> r : rows.read(PART_CHARGES, "token, part_idx, seq")) {
+                charges.computeIfAbsent((String) r.get("token"), k -> new LinkedHashMap<>())
+                        .computeIfAbsent(((Number) r.get("part_idx")).intValue(), k -> new ArrayList<>())
+                        .add((String) r.get("charge_id"));
+            }
+            Map<String, List<Part>> parts = new LinkedHashMap<>();
+            for (Map<String, Object> r : rows.read(PARTS, "token, idx")) {
+                String token = (String) r.get("token");
+                int idx = ((Number) r.get("idx")).intValue();
+                parts.computeIfAbsent(token, k -> new ArrayList<>()).add(new Part((String) r.get("name"),
+                        ((Number) r.get("amount_centavos")).longValue(),
+                        List.copyOf(charges.getOrDefault(token, Map.of()).getOrDefault(idx, List.of()))));
+            }
+            for (Map<String, Object> r : rows.read(BILLS, "ordinal")) {
+                String token = (String) r.get("token");
+                bills.put(token, new Bill(token, (String) r.get("account_id"), (String) r.get("concept"),
+                        ((Number) r.get("total_centavos")).longValue(), ((Number) r.get("tip_centavos")).longValue(),
+                        ((Number) r.get("mine_centavos")).longValue(),
+                        Instant.ofEpochMilli(((Number) r.get("created_ms")).longValue()),
+                        List.copyOf(parts.getOrDefault(token, List.of()))));
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las cuentas de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> billRows = new ArrayList<>();
+        List<Map<String, Object>> partRows = new ArrayList<>();
+        List<Map<String, Object>> chargeRows = new ArrayList<>();
+        int ordinal = 0;
+        for (Bill bill : bills.values()) {
+            billRows.add(RowSync.row("token", bill.token(), "ordinal", ordinal++, "account_id", bill.accountId(),
+                    "concept", bill.concept(), "total_centavos", bill.totalCentavos(),
+                    "tip_centavos", bill.tipCentavos(), "mine_centavos", bill.mineCentavos(),
+                    "created_ms", bill.createdAt().toEpochMilli()));
+            for (int i = 0; i < bill.parts().size(); i++) {
+                Part part = bill.parts().get(i);
+                partRows.add(RowSync.row("token", bill.token(), "idx", i, "name", part.name(),
+                        "amount_centavos", part.amountCentavos()));
+                for (int c = 0; c < part.chargeIds().size(); c++) {
+                    chargeRows.add(RowSync.row("token", bill.token(), "part_idx", i, "seq", c,
+                            "charge_id", part.chargeIds().get(c)));
+                }
+            }
+        }
+        return Map.of("bills", billRows, "bill_parts", partRows, "bill_part_charges", chargeRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -148,6 +220,10 @@ public class Bills {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

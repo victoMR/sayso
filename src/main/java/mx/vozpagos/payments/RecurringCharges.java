@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 
 /**
@@ -108,7 +109,11 @@ public class RecurringCharges {
     private long sequence;
     /** Archivo JSON donde se guarda la agenda, o null para no guardarla. */
     private final Path file;
+    private static final RowSync.Table RECURRING = RowSync.Table.of("recurring_charges", "id");
+
     private final Snapshot snap;
+    /** La tabla donde vive la agenda; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final boolean viaDb;
     private final boolean restored;
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -129,6 +134,7 @@ public class RecurringCharges {
         this.file = file;
         this.viaDb = db != null;
         this.snap = Snapshot.of("recurring", "la agenda de cobros recurrentes", file, db);
+        this.rows = db == null ? null : new RowSync(db, "recurring", RECURRING);
         this.restored = load();
     }
 
@@ -138,6 +144,51 @@ public class RecurringCharges {
     }
 
     private boolean load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return true;
+        }
+        boolean fromDocument = loadDocument();
+        if (rows != null && fromDocument) {
+            save(); // pasa la agenda de antes (archivo o documento) a la tabla, una sola vez
+        }
+        return fromDocument;
+    }
+
+    private void loadRows() {
+        try {
+            for (Map<String, Object> r : rows.read(RECURRING, "account_id, ordinal")) {
+                Recurring rec = new Recurring((String) r.get("id"), (String) r.get("account_id"),
+                        ((Number) r.get("amount_centavos")).longValue(), (String) r.get("concept"),
+                        Frequency.valueOf((String) r.get("frequency")),
+                        ((java.sql.Date) r.get("next_due")).toLocalDate(), (String) r.get("open_charge_id"));
+                byAccount.computeIfAbsent(rec.accountId(), k -> new ArrayList<>()).add(rec);
+                if (rec.id().matches("rec-\\d{1,15}")) {
+                    sequence = Math.max(sequence, Long.parseLong(rec.id().substring(4)));
+                }
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("La agenda de cobros recurrentes de la base no se pudo leer: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (List<Recurring> list : byAccount.values()) {
+            int ordinal = 0;
+            for (Recurring r : list) {
+                out.add(RowSync.row("id", r.id(), "account_id", r.accountId(), "ordinal", ordinal++,
+                        "amount_centavos", r.amountCentavos(), "concept", r.concept(),
+                        "frequency", r.frequency().name(), "next_due", java.sql.Date.valueOf(r.nextDue()),
+                        "open_charge_id", r.openChargeId()));
+            }
+        }
+        return Map.of("recurring_charges", out);
+    }
+
+    private boolean loadDocument() {
         JsonNode root;
         try {
             root = snap.read();
@@ -193,6 +244,16 @@ public class RecurringCharges {
 
     /** Guarda toda la agenda. Escribe a un temporal y lo renombra, para no dejar un archivo a medias. */
     private void save() {
+        if (rows != null) {
+            try {
+                rows.commit(buildRows());
+            } catch (IllegalStateException e) {
+                // El cambio ya quedó en memoria: no se deshace por no poder escribir, pero se avisa (y la salud lo marca).
+                org.slf4j.LoggerFactory.getLogger(RecurringCharges.class)
+                        .warn("No se pudo guardar la agenda de cobros recurrentes: {}", e.getMessage());
+            }
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

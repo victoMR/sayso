@@ -11,12 +11,14 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 
 /**
@@ -48,7 +50,12 @@ public class Loyalty {
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Program> programs = new LinkedHashMap<>();
     private final Map<String, Card> cards = new LinkedHashMap<>();
+    private static final RowSync.Table PROGRAMS = RowSync.Table.of("loyalty_programs", "account_id");
+    private static final RowSync.Table CARDS = RowSync.Table.of("loyalty_cards", "token");
+
     private final Snapshot snap;
+    /** Las tablas donde vive este almacén; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final Clock clock;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
@@ -59,6 +66,7 @@ public class Loyalty {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Loyalty(Path file, Clock clock, Db db) {
         this.snap = Snapshot.of("loyalty", "la tarjeta de sellos", file, db);
+        this.rows = db == null ? null : new RowSync(db, "loyalty", PROGRAMS, CARDS);
         this.clock = clock;
         load();
     }
@@ -151,6 +159,53 @@ public class Loyalty {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !programs.isEmpty() || !cards.isEmpty()) {
+            save(); // pasa las tarjetas de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            for (Map<String, Object> r : rows.read(PROGRAMS, "account_id")) {
+                programs.put((String) r.get("account_id"),
+                        new Program(((Number) r.get("goal")).intValue(), (String) r.get("reward")));
+            }
+            for (Map<String, Object> r : rows.read(CARDS, "ordinal")) {
+                Card card = new Card((String) r.get("token"), (String) r.get("account_id"),
+                        ((Number) r.get("stamps")).intValue(), ((Number) r.get("redeemed")).intValue(),
+                        r.get("last_redeemed_ms") == null ? null
+                                : Instant.ofEpochMilli(((Number) r.get("last_redeemed_ms")).longValue()),
+                        Instant.ofEpochMilli(((Number) r.get("updated_ms")).longValue()));
+                cards.put(card.token(), card);
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las tarjetas de sellos de la base de datos: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> programRows = new ArrayList<>();
+        List<Map<String, Object>> cardRows = new ArrayList<>();
+        programs.forEach((account, p) -> programRows.add(
+                RowSync.row("account_id", account, "goal", p.goal(), "reward", p.reward())));
+        int ordinal = 0;
+        for (Card c : cards.values()) {
+            cardRows.add(RowSync.row("token", c.token(), "ordinal", ordinal++, "account_id", c.accountId(),
+                    "stamps", c.stamps(), "redeemed", c.redeemed(),
+                    "last_redeemed_ms", c.lastRedeemedAt() == null ? null : c.lastRedeemedAt().toEpochMilli(),
+                    "updated_ms", c.updatedAt().toEpochMilli()));
+        }
+        return Map.of("loyalty_programs", programRows, "loyalty_cards", cardRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -172,6 +227,10 @@ public class Loyalty {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

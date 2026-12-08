@@ -14,10 +14,29 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_charges           TO 'sayso
 GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_external_payments TO 'sayso_app'@'127.0.0.1';
 GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_practice          TO 'sayso_app'@'127.0.0.1';
 
--- Fase 2: el estado de los almacenes. La app guarda y actualiza registros, pero no puede borrarlos.
+-- Documento por almacén: hoy solo guarda lo que había antes de pasar a tablas (se lee al importar).
 GRANT SELECT, INSERT, UPDATE                 ON sayso.store_documents          TO 'sayso_app'@'127.0.0.1';
 
 -- Fase 3: huellas de voz (solo texto cifrado). Borrar una huella debe poder hacerse de verdad.
 GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.voiceprints              TO 'sayso_app'@'127.0.0.1';
+
+-- Normalización: los almacenes del negocio como tablas propias (filas que la app crea, cambia y borra).
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.shops                   TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.products                TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.orders                  TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.order_lines             TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.tabs                    TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.tab_links               TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.pools                   TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.pool_gifts              TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.bills                   TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.bill_parts              TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.bill_part_charges       TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.sellers                 TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.loyalty_programs        TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.loyalty_cards           TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.cash_sales              TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.cash_sale_lines         TO 'sayso_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.recurring_charges       TO 'sayso_app'@'127.0.0.1';
 
 FLUSH PRIVILEGES;

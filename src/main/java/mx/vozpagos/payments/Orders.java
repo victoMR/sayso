@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 
 /**
@@ -60,7 +61,12 @@ public class Orders {
 
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, Entry> entries = new LinkedHashMap<>();
+    private static final RowSync.Table ORDERS = RowSync.Table.of("orders", "charge_id");
+    private static final RowSync.Table LINES = RowSync.Table.of("order_lines", "charge_id", "product_id");
+
     private final Snapshot snap;
+    /** Las tablas donde viven los pedidos; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final Clock clock;
     private final PaymentGateway gateway;
     private final Catalog catalog;
@@ -74,6 +80,7 @@ public class Orders {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Orders(Path file, Clock clock, PaymentGateway gateway, Catalog catalog, Loyalty loyalty, Db db) {
         this.snap = Snapshot.of("orders", "los pedidos", file, db);
+        this.rows = db == null ? null : new RowSync(db, "orders", ORDERS, LINES);
         this.clock = clock;
         this.gateway = gateway;
         this.catalog = catalog;
@@ -216,6 +223,70 @@ public class Orders {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !entries.isEmpty()) {
+            save(); // pasa los pedidos de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            Map<String, Map<String, Integer>> lines = new LinkedHashMap<>();
+            for (Map<String, Object> r : rows.read(LINES, "charge_id, product_id")) {
+                lines.computeIfAbsent((String) r.get("charge_id"), k -> new LinkedHashMap<>())
+                        .put((String) r.get("product_id"), ((Number) r.get("quantity")).intValue());
+            }
+            for (Map<String, Object> r : rows.read(ORDERS, "created_ms, charge_id")) {
+                String chargeId = (String) r.get("charge_id");
+                Entry e = new Entry(chargeId, (String) r.get("account_id"), ((Number) r.get("queue_number")).intValue(),
+                        flag(r.get("store")), (String) r.get("name"), (String) r.get("seller_id"),
+                        (String) r.get("card"), Map.copyOf(lines.getOrDefault(chargeId, Map.of())),
+                        ((Number) r.get("amount_centavos")).longValue(), (String) r.get("concept"),
+                        Instant.ofEpochMilli(((Number) r.get("created_ms")).longValue()),
+                        r.get("paid") == null ? null : flag(r.get("paid")),
+                        millis(r.get("delivered_ms")), (String) r.get("place"), (String) r.get("note"),
+                        millis(r.get("ready_ms")));
+                entries.put(chargeId, e);
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer los pedidos de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean flag(Object v) {
+        return Boolean.TRUE.equals(v) || (v instanceof Number n && n.intValue() != 0);
+    }
+
+    private static Instant millis(Object v) {
+        return v == null ? null : Instant.ofEpochMilli(((Number) v).longValue());
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> orderRows = new ArrayList<>();
+        List<Map<String, Object>> lineRows = new ArrayList<>();
+        for (Entry e : entries.values()) {
+            orderRows.add(RowSync.row("charge_id", e.chargeId(), "account_id", e.accountId(),
+                    "queue_number", e.number(), "store", e.store(), "name", e.name(), "seller_id", e.sellerId(),
+                    "card", e.card(), "amount_centavos", e.amountCentavos(), "concept", e.concept(),
+                    "created_ms", e.createdAt().toEpochMilli(), "paid", e.paid(),
+                    "delivered_ms", e.deliveredAt() == null ? null : e.deliveredAt().toEpochMilli(),
+                    "ready_ms", e.readyAt() == null ? null : e.readyAt().toEpochMilli(),
+                    "place", e.place(), "note", e.note(),
+                    // El día (de México) en que nació, para que el número de pedido sea único por negocio y día.
+                    "queue_day", e.store() && e.number() > 0
+                            ? java.sql.Date.valueOf(e.createdAt().atZone(DaySales.MEXICO).toLocalDate()) : null));
+            e.lines().forEach((product, quantity) -> lineRows.add(
+                    RowSync.row("charge_id", e.chargeId(), "product_id", product, "quantity", quantity)));
+        }
+        return Map.of("orders", orderRows, "order_lines", lineRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -240,6 +311,10 @@ public class Orders {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

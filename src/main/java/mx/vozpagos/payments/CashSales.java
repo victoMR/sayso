@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.Money;
 
@@ -46,7 +47,12 @@ public class CashSales {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final List<Sale> sales = new ArrayList<>();
+    private static final RowSync.Table SALES = RowSync.Table.of("cash_sales", "id");
+    private static final RowSync.Table LINES = RowSync.Table.of("cash_sale_lines", "sale_id", "product_id");
+
     private final Snapshot snap;
+    /** Las tablas donde vive este almacén; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final Clock clock;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
@@ -57,6 +63,7 @@ public class CashSales {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public CashSales(Path file, Clock clock, Db db) {
         this.snap = Snapshot.of("cash", "las ventas en efectivo", file, db);
+        this.rows = db == null ? null : new RowSync(db, "cash", SALES, LINES);
         this.clock = clock;
         load();
     }
@@ -115,6 +122,50 @@ public class CashSales {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !sales.isEmpty()) {
+            save(); // pasa las ventas de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            Map<String, Map<String, Integer>> lines = new LinkedHashMap<>();
+            for (Map<String, Object> r : rows.read(LINES, "sale_id, product_id")) {
+                lines.computeIfAbsent((String) r.get("sale_id"), k -> new LinkedHashMap<>())
+                        .put((String) r.get("product_id"), ((Number) r.get("quantity")).intValue());
+            }
+            for (Map<String, Object> r : rows.read(SALES, "ordinal")) {
+                String id = (String) r.get("id");
+                sales.add(new Sale(id, (String) r.get("account_id"), ((Number) r.get("amount_centavos")).longValue(),
+                        (String) r.get("concept"), Map.copyOf(lines.getOrDefault(id, Map.of())),
+                        Instant.ofEpochMilli(((Number) r.get("at_ms")).longValue())));
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las ventas en efectivo de la base de datos: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> saleRows = new ArrayList<>();
+        List<Map<String, Object>> lineRows = new ArrayList<>();
+        int ordinal = 0;
+        for (Sale s : sales) {
+            saleRows.add(RowSync.row("id", s.id(), "ordinal", ordinal++, "account_id", s.accountId(),
+                    "amount_centavos", s.amountCentavos(), "concept", s.concept(), "at_ms", s.at().toEpochMilli()));
+            s.lines().forEach((product, quantity) -> lineRows.add(
+                    RowSync.row("sale_id", s.id(), "product_id", product, "quantity", quantity)));
+        }
+        return Map.of("cash_sales", saleRows, "cash_sale_lines", lineRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -132,6 +183,10 @@ public class CashSales {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }

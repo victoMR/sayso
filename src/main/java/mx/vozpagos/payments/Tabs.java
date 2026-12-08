@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import mx.vozpagos.payments.PaymentException.Code;
 import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.RowSync;
 import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.TextNormalizer;
 
@@ -60,7 +61,12 @@ public class Tabs {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, List<Tab>> books = new LinkedHashMap<>();
+    private static final RowSync.Table TABS = RowSync.Table.of("tabs", "account_id", "id");
+    private static final RowSync.Table LINKS = RowSync.Table.of("tab_links", "charge_id");
+
     private final Snapshot snap;
+    /** Las tablas donde vive este almacén; null sin base de datos (entonces va a archivo o a memoria). */
+    private final RowSync rows;
     private final Clock clock;
     private final PaymentGateway gateway;
     private final long maxCentavos;
@@ -73,6 +79,7 @@ public class Tabs {
     /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
     public Tabs(Path file, Clock clock, PaymentGateway gateway, long maxCentavos, Db db) {
         this.snap = Snapshot.of("tabs", "la libreta de fiado", file, db);
+        this.rows = db == null ? null : new RowSync(db, "tabs", TABS, LINKS);
         this.clock = clock;
         this.gateway = gateway;
         this.maxCentavos = maxCentavos;
@@ -318,6 +325,56 @@ public class Tabs {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (rows != null && !rows.empty()) {
+            loadRows();
+            return;
+        }
+        loadDocument();
+        if (rows != null && !books.isEmpty() || !issued.isEmpty()) {
+            save(); // pasa la libreta de antes (archivo o documento) a las tablas, una sola vez
+        }
+    }
+
+    private void loadRows() {
+        try {
+            for (Map<String, Object> r : rows.read(TABS, "account_id, ordinal")) {
+                book((String) r.get("account_id")).add(new Tab((String) r.get("id"), (String) r.get("name"),
+                        ((Number) r.get("balance_centavos")).longValue(), (String) r.get("pending_charge_id"),
+                        ((Number) r.get("pending_centavos")).longValue(),
+                        Instant.ofEpochMilli(((Number) r.get("updated_ms")).longValue()),
+                        (String) r.get("share_token")));
+            }
+            for (Map<String, Object> r : rows.read(LINKS, "ordinal")) {
+                issued.add(new Issued((String) r.get("charge_id"), (String) r.get("token"),
+                        (String) r.get("account_id"), (String) r.get("name")));
+            }
+            rows.prime(buildRows());
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer la libreta de fiado de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, List<Map<String, Object>>> buildRows() {
+        List<Map<String, Object>> tabRows = new ArrayList<>();
+        List<Map<String, Object>> linkRows = new ArrayList<>();
+        for (Map.Entry<String, List<Tab>> e : books.entrySet()) {
+            int ordinal = 0;
+            for (Tab t : e.getValue()) {
+                tabRows.add(RowSync.row("account_id", e.getKey(), "id", t.id(), "ordinal", ordinal++, "name", t.name(),
+                        "balance_centavos", t.balanceCentavos(), "pending_charge_id", t.pendingChargeId(),
+                        "pending_centavos", t.pendingCentavos(), "updated_ms", t.updatedAt().toEpochMilli(),
+                        "share_token", t.shareToken()));
+            }
+        }
+        int ordinal = 0;
+        for (Issued i : issued) {
+            linkRows.add(RowSync.row("charge_id", i.chargeId(), "ordinal", ordinal++, "token", i.token(),
+                    "account_id", i.accountId(), "name", i.name()));
+        }
+        return Map.of("tabs", tabRows, "tab_links", linkRows);
+    }
+
+    private void loadDocument() {
         JsonNode loaded = snap.read();
         if (loaded == null) {
             return;
@@ -342,6 +399,10 @@ public class Tabs {
     }
 
     private void save() {
+        if (rows != null) {
+            rows.commit(buildRows());
+            return;
+        }
         if (!snap.enabled()) {
             return;
         }
