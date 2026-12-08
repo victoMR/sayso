@@ -627,7 +627,11 @@ for (const nav of ['chargeTabs', 'booksTabs', 'bizTabs']) {
     if (!tab) { return; }
     selectTab(nav, tab.dataset.panel);
     refreshVisible();
-    tab.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // Solo se desliza la propia barra, y solo si no caben todas las pestañas: scrollIntoView movía también la vista.
+    const bar = $(nav);
+    if (bar.scrollWidth > bar.clientWidth) {
+      bar.scrollTo({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
+    }
   });
 }
 

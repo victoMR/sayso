@@ -3,6 +3,7 @@
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
+import { setNumber, showNumberSkeleton, showSkeleton } from '../skeleton.js';
 import { parseCentavos } from '../format.js';
 
 /** @param {{session:()=>string, onCharge:(charge)=>void, onError:(msg)=>void}} deps */
@@ -12,6 +13,7 @@ export function createFiado({ session, onCharge, onError }) {
   let paying = null; // cuenta con el renglón de abono abierto
   let closingTimer = 0;
   let seen = '';
+  let loaded = false;
 
   function row(tab) {
     const li = document.createElement('li');
@@ -78,7 +80,7 @@ export function createFiado({ session, onCharge, onError }) {
   }
 
   function render() {
-    $('fiadoTotal').textContent = book.totalDisplay;
+    setNumber($('fiadoTotal'), book.totalDisplay);
     $('fiadoList').replaceChildren(...book.tabs.map(row));
     $('fiadoEmpty').hidden = book.tabs.length > 0;
   }
@@ -93,7 +95,12 @@ export function createFiado({ session, onCharge, onError }) {
 
   async function refresh() {
     if (!session()) { return; }
+    const sk = loaded ? null : showSkeleton($('fiadoList'), { rows: 2 });
+    if (!loaded) { showNumberSkeleton($('fiadoTotal'), '$000.00'); }
+    loaded = true;
     try { apply(await api.tabs(session())); } catch (e) { /* se reintenta en la siguiente vuelta */ }
+    if (sk) { sk.done(); }
+    if ($('fiadoTotal').classList.contains('sk-num')) { setNumber($('fiadoTotal'), book.totalDisplay); }
   }
 
   $('fiadoForm').addEventListener('submit', async (e) => {

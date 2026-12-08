@@ -4,6 +4,7 @@
 import { $ } from '../ui.js';
 import { api } from '../api.js';
 import { parseCentavos } from '../format.js';
+import { showSkeleton } from '../skeleton.js';
 
 /**
  * @param {{session:()=>string, onError:(msg)=>void, deposit?:boolean}} deps
@@ -14,6 +15,7 @@ export function createPool({ session, onError, deposit = false }) {
     ? { panel: 'depositPanel', form: 'depositForm', title: 'depositTitle', amount: 'depositAmount', list: 'depositList', empty: 'depositEmpty' }
     : { panel: 'poolPanel', form: 'poolForm', title: 'poolTitle', amount: 'poolGoal', list: 'poolList', empty: 'poolEmpty' };
   let pools = [];
+  let loaded = false;
   let closing = null; // cooperacha que espera el segundo toque para cerrarse
   let closingTimer = 0;
   let seen = '';
@@ -120,7 +122,10 @@ export function createPool({ session, onError, deposit = false }) {
 
   async function refresh() {
     if (!session()) { return; }
+    const sk = loaded ? null : showSkeleton($(ids.list), { rows: 2 });
+    loaded = true;
     try { apply(await api.pools(session())); } catch (e) { /* se reintenta en la siguiente vuelta */ }
+    if (sk) { sk.done(); }
   }
 
   $(ids.form).addEventListener('submit', async (e) => {

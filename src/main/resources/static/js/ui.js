@@ -1,3 +1,4 @@
+import { setNumber } from './skeleton.js';
 // Utilidades de interfaz compartidas por todas las vistas.
 
 export const $ = (id) => document.getElementById(id);
@@ -38,11 +39,12 @@ export function setSeal(seal, state, label) {
 export function setBalance(display, note) {
   if (!display) { return; }
   const el = $('balance');
-  if (el.textContent !== display && el.textContent !== '—') {
+  const loading = el.classList.contains('sk-num'); // la primera vez llega sin brinco
+  if (!loading && el.textContent !== display && el.textContent !== '—') {
     el.classList.remove('bump');
     void el.offsetWidth; // reinicia la animación
     el.classList.add('bump');
   }
-  el.textContent = display;
+  setNumber(el, display);
   if (note !== undefined) { $('balanceNote').textContent = note; }
 }

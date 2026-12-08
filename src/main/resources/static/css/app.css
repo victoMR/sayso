@@ -995,3 +995,36 @@ html[data-auth="pending"] body { visibility: hidden; animation: auth-reveal 0s 4
 /* En la barra de arriba flota bajo el encabezado: al aparecer no empuja nada */
 .topbar { position: relative; }
 .topbar > .voice-live { position: absolute; left: 50%; top: calc(100% - 2px); transform: translateX(-50%); z-index: 5; box-shadow: var(--shadow-1); }
+
+/* ---------- Skeleton: marcadores mientras cargan los datos ---------- */
+.sk {
+  display: block; border-radius: 8px;
+  background: linear-gradient(100deg, var(--sunken) 30%, color-mix(in srgb, var(--sunken) 55%, #fff) 50%, var(--sunken) 70%) 0 0 / 220% 100%;
+  animation: sk-brillo 1.3s ease-in-out infinite;
+}
+.sk-line { height: 14px; width: 70%; }
+.sk-line.short { width: 38%; margin-top: 8px; }
+.sk-block { height: 72px; width: 100%; border-radius: 12px; }
+.sk-row { display: block; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-1); }
+.sk-tile { display: grid; gap: 8px; padding: 10px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-1); }
+.sk-tile .sk-line.short { margin-top: 0; }
+/* Mientras carga, el texto de «no hay nada» no se enseña: no es que esté vacío, es que aún no llega */
+.sk-list[aria-busy="true"] + .fine { display: none; }
+/* Los números antes de llegar: sus cifras, vacías y en ola (cada una un poco después de la anterior) */
+.sk-num { display: inline-flex; align-items: center; gap: .07em; }
+.sk-num .sk-d, .sk-num .sk-sep {
+  display: block; flex: none; border-radius: .16em; transform-origin: center;
+  background: linear-gradient(100deg, var(--line) 30%, color-mix(in srgb, var(--line) 40%, #fff) 50%, var(--line) 70%) 0 0 / 240% 100%;
+  animation: sk-brillo 1.3s ease-in-out infinite, sk-ola 1.3s ease-in-out infinite; animation-delay: 0s, calc(var(--i, 0) * 95ms);
+}
+.sk-num .sk-d { width: .52em; height: .74em; }
+.sk-num .sk-sep { width: .13em; height: .13em; border-radius: 50%; align-self: flex-end; margin-bottom: .06em; }
+.sk-num .sk-cur { font-weight: inherit; color: color-mix(in srgb, var(--ink) 22%, var(--canvas)); animation: sk-ola 1.3s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 95ms); }
+@keyframes sk-ola { 0%, 100% { opacity: .7; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-.04em); } }
+@keyframes sk-brillo { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk, .sk-num .sk-d, .sk-num .sk-sep, .sk-num .sk-cur { animation: none; opacity: .8; } }
+
+/* Las filas de preguntas sangran 16 px a cada lado para llegar al borde; dentro de Negocio no hay ese margen
+   y la vista se hacía más ancha que su tarjeta: se corría a un lado y el selector de arriba se movía. */
+.view-charge .suggestions { margin: 0; padding: 2px 0; }
+.view-charge { overflow-x: hidden; }

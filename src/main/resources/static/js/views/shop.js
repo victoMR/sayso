@@ -5,6 +5,7 @@
 import { $ } from '../ui.js';
 import { api } from '../api.js';
 import { money, parseCentavos } from '../format.js';
+import { showSkeleton } from '../skeleton.js';
 
 /**
  * @param {{session:()=>string, onCharge:(charge)=>void, onError:(msg)=>void, onShop?:(shop)=>void,
@@ -12,6 +13,7 @@ import { money, parseCentavos } from '../format.js';
  */
 export function createShop({ session, onCharge, onError, onShop, onCash }) {
   let shop = null;
+  let loaded = false;
   let editing = false;
   const cart = new Map(); // id de producto -> cantidad
 
@@ -132,12 +134,15 @@ export function createShop({ session, onCharge, onError, onShop, onCash }) {
 
   async function refresh() {
     if (!session()) { return; }
+    const sk = loaded ? null : showSkeleton($('shopGrid'), { rows: 4, kind: 'tile' });
+    loaded = true;
     try {
       shop = await api.shop(session());
       trim();
       render();
       if (onShop) { onShop(shop); }
     } catch (e) { onError(e.message); }
+    if (sk) { sk.done(); }
   }
 
   // El carrito nunca lleva más de lo que queda ni productos que ya no están.

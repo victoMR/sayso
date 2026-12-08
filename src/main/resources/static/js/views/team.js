@@ -3,10 +3,12 @@
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
+import { showSkeleton } from '../skeleton.js';
 
 /** @param {{session:()=>string, onError:(msg)=>void}} deps */
 export function createTeam({ session, onError }) {
   let sellers = [];
+  let loaded = false;
   let seen = '';
   let open = null; // vendedor con su código a la vista
   let removing = null; // vendedor que espera el segundo toque para quitarse
@@ -111,11 +113,14 @@ export function createTeam({ session, onError }) {
       $('loyaltyCard').hidden = !has;
       if (!has) { return; }
     }
+    const sk = loaded ? null : showSkeleton($('teamList'), { rows: 2 });
+    loaded = true;
     try {
       applySellers(await api.sellers(sid));
       const editing = document.activeElement === $('loyaltyReward') || (loyalty && goal !== (loyalty.active ? loyalty.goal : 10));
       applyLoyalty(await api.loyalty(sid), editing);
     } catch (e) { /* se reintenta en la siguiente vuelta */ }
+    if (sk) { sk.done(); }
   }
 
   $('teamForm').addEventListener('submit', async (e) => {
