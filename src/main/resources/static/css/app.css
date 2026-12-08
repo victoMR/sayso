@@ -749,10 +749,11 @@ a.btn.btn-primary { color: var(--canvas); }
 .deposit-booked b { color: var(--ink); }
 .pool .shop-form #depositTitle { grid-column: 1 / -1; }
 
-/* En teléfono, los renglones con tres acciones las bajan a su propio renglón */
+/* Los renglones con varias acciones las bajan a su propio renglón: la tarjeta es angosta también en escritorio,
+   y con las acciones al lado el nombre quedaba de una letra por línea. */
+.fiado .row-actions, .team-row .row-actions { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
+.fiado .bill-part-row b, .team-row b { grid-column: 1 / -1; overflow-wrap: break-word; word-break: break-word; }
 @media (max-width: 520px) {
-  .fiado .row-actions, .team-row .row-actions { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
-  .fiado .bill-part-row b, .team-row b { grid-column: 1 / -1; }
   .fiado-part { grid-template-columns: 1fr 1fr; }
   .fiado-part .field { grid-column: 1 / -1; }
   .team-code { grid-template-columns: 1fr; }
