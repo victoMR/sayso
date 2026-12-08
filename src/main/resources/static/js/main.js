@@ -1,6 +1,6 @@
 // Punto de entrada: arranca la sesión y conecta conversación, sello de voz, reto, registro y terminal.
 
-import { api } from './api.js';
+import { api, onSessionLost } from './api.js';
 import { $, addMsg, toast, setSeal, setBalance } from './ui.js';
 import { startRecorder, wait } from './audio.js';
 import { canListen, listenOnce, speak, stopSpeaking, setMuted, isMuted } from './speech.js';
@@ -19,6 +19,7 @@ import { createCash } from './views/cash.js';
 import { createSettings, homeSection } from './views/settings.js';
 import { accountName, createBank } from './views/bank.js';
 import { requireAccount, signOut } from './account.js';
+import './voice-live.js';
 
 // Antes que nada: si hay que entrar con cuenta y nadie ha entrado, esta página manda a la puerta.
 const account = await requireAccount();
@@ -396,10 +397,30 @@ function syncMute() {
 }
 
 // ------------------------------------------------------------------ arranque
+// Si el servidor se reinició y ya no conoce esta sesión, se abre otra sin que la persona haga nada.
+onSessionLost(async () => {
+  if (!state.sessionId) { return null; } // aún no se había empezado: nada que renovar
+  const reply = await api.startSession();
+  state.sessionId = reply.sessionId;
+  return reply.sessionId;
+});
+
+/** Pone la app a la vista en la sección y pestañas guardadas, sin esperar al servidor. */
+function showSavedView() {
+  $('welcome').hidden = true;
+  $('main').hidden = false;
+  setSection(savedView.section);
+  for (const [nav, panel] of Object.entries(savedView.panels)) {
+    const tabs = $(nav) ? [...$(nav).children] : [];
+    if (tabs.some((t) => t.dataset.panel === panel)) { selectTab(nav, panel); }
+  }
+}
+
 /** @param {boolean} auto true al recargar: se vuelve a entrar solo y sin que el asistente hable. */
 async function start(auto = false) {
   $('startBtn').disabled = true;
   $('startBtn').textContent = 'Conectando…';
+  if (auto) { showSavedView(); } // sin pasar por la pantalla de inicio mientras conecta
   try {
     if (!$('accessBox').hidden) { await api.access($('accessCode').value.trim()); }
     state.status = await api.status();
@@ -408,6 +429,8 @@ async function start(auto = false) {
       $('accessBox').hidden = false;
       $('startBtn').disabled = false;
       $('startBtn').textContent = 'Entrar';
+      $('welcome').hidden = false;
+      $('main').hidden = true;
       $('accessCode').focus();
       return;
     }
@@ -473,14 +496,14 @@ async function start(auto = false) {
   } catch (e) {
     $('startBtn').disabled = false;
     $('startBtn').textContent = $('accessBox').hidden ? 'Reintentar' : 'Entrar';
+    $('welcome').hidden = false;
+    $('main').hidden = true;
     toast(e.message || 'No se pudo iniciar.');
   }
 }
 
 $('startBtn').addEventListener('click', () => start());
 $('accessCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { start(); } });
-// Al recargar con la app ya abierta en esta pestaña no se vuelve a pedir «Empezar»: se entra y se queda donde estaba.
-if (savedView) { start(true); }
 $('micBtn').addEventListener('click', onMic);
 for (const name of Object.keys(SECTIONS)) {
   $(SECTIONS[name].tab).addEventListener('click', () => setSection(name));
@@ -675,3 +698,7 @@ const counter = createCounter({
   onOther: (insight) => { showInsight(insight); addMsg(insight.text, 'bot'); },
   onPaid: () => { refreshBalance(); }
 });
+
+// Al recargar con la app ya abierta en esta pestaña no se vuelve a pedir «Empezar»: se entra y se queda donde estaba.
+// Va al final del módulo para que todo lo que usa la app ya esté creado.
+if (savedView) { start(true); }

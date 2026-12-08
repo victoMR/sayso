@@ -20,6 +20,8 @@
   --warn:      #6F4A00;
   --warn-bg:   #FBE7AE;
   --amber:     #F2A900;
+  --voz-mujer: #C2185B;   /* la voz de mujer del asistente: rosa intenso (5.7:1 sobre el lienzo) */
+  --voz-hombre: #1D5FD1;  /* la de hombre: azul (5.9:1 sobre el lienzo) */
   --panel:     var(--canvas);  /* fondo de la barra de voz; cambia en escritorio */
 
   --f-display: "Bricolage Grotesque", "Segoe UI Variable Display", "Helvetica Neue", system-ui, sans-serif;
@@ -958,3 +960,38 @@ html[data-auth="pending"] body { visibility: hidden; animation: auth-reveal 0s 4
 .thanks-mark path { fill: none; stroke: var(--voice-ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 .thanks-mark-back circle { fill: var(--warn-bg); }
 @media (min-width: 900px) { .app.thanks { display: flex; } }
+
+/* ---------- La voz del asistente: color por voz y aviso de que está hablando ---------- */
+[data-gender="female"] { --voz: var(--voz-mujer); }
+[data-gender="male"] { --voz: var(--voz-hombre); }
+.voice-dot { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; }
+[data-voice="female"] .voice-dot { background: var(--voz-mujer); }
+[data-voice="male"] .voice-dot { background: var(--voz-hombre); }
+.chips button[aria-checked="true"] .voice-dot { box-shadow: 0 0 0 2px var(--canvas); }
+.voice-live {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px 0 10px; border-radius: var(--r-pill);
+  border: 2px solid var(--voz); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.voice-live[hidden] { display: none; }
+.voice-live-bars { display: inline-flex; align-items: center; gap: 2px; height: 16px; }
+.voice-live-bars i { display: block; width: 3px; height: 4px; border-radius: 2px; background: var(--voz); }
+.voice-live[data-state="speaking"] .voice-live-bars i { animation: voz-barra .9s ease-in-out infinite; }
+.voice-live[data-state="speaking"] .voice-live-bars i:nth-child(2) { animation-delay: -.6s; }
+.voice-live[data-state="speaking"] .voice-live-bars i:nth-child(3) { animation-delay: -.3s; }
+.voice-live[data-state="speaking"] .voice-live-bars i:nth-child(4) { animation-delay: -.75s; }
+.voice-live[data-state="loading"] .voice-live-bars i { animation: voz-espera 1s ease-in-out infinite; }
+.voice-live[data-state="loading"] .voice-live-bars i:nth-child(2) { animation-delay: .15s; }
+.voice-live[data-state="loading"] .voice-live-bars i:nth-child(3) { animation-delay: .3s; }
+.voice-live[data-state="loading"] .voice-live-bars i:nth-child(4) { animation-delay: .45s; }
+@keyframes voz-barra { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+@keyframes voz-espera { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.counter .voice-live { background: transparent; color: var(--canvas); border-color: color-mix(in srgb, var(--voz) 55%, #fff); }
+.counter .voice-live-bars i { background: color-mix(in srgb, var(--voz) 55%, #fff); }
+/* «Probar» en Ajustes: mientras carga o suena, el botón lo dice y toma el color de la voz */
+.chips .voice-try[data-state] { border-color: var(--voz); box-shadow: inset 0 0 0 1px var(--voz); }
+@media (prefers-reduced-motion: reduce) {
+  .voice-live[data-state] .voice-live-bars i { animation: none; height: 12px; }
+}
+/* En la barra de arriba flota bajo el encabezado: al aparecer no empuja nada */
+.topbar { position: relative; }
+.topbar > .voice-live { position: absolute; left: 50%; top: calc(100% - 2px); transform: translateX(-50%); z-index: 5; box-shadow: var(--shadow-1); }

@@ -8,7 +8,21 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, options = {}) {
+// La sesión de conversación vive en la memoria del servidor: un reinicio (o 15 minutos sin usarla) la borra y la
+// pantalla que seguía abierta —el modo mostrador, por ejemplo— quedaba sin conexión para siempre. Quien arranca la
+// app dice cómo abrir una nueva y aquí se repite la llamada una vez con la sesión nueva.
+let renewSession = null;
+let renewing = null;
+export function onSessionLost(fn) { renewSession = fn; }
+
+const SESSION_PATH = /^(\/api\/sessions\/)[^/]+(\/.*)$/;
+
+async function renewed() {
+  if (!renewing) { renewing = Promise.resolve(renewSession()).finally(() => { renewing = null; }); }
+  return renewing;
+}
+
+async function request(path, options = {}, retried = false) {
   let res;
   try {
     res = await fetch(path, options);
@@ -21,6 +35,12 @@ async function request(path, options = {}) {
     if (res.status === 401 && body && body.login) {
       // La sesión caducó o se cerró en otra pestaña: account.js manda a entrar.
       window.dispatchEvent(new Event('sayso:entrar'));
+    }
+    if (res.status === 404 && !retried && renewSession && SESSION_PATH.test(path)
+        && body && /sesión no existe/i.test(body.error || '')) {
+      let fresh = null;
+      try { fresh = await renewed(); } catch (e) { /* sin servidor: el error de abajo lo dice */ }
+      if (fresh) { return request(path.replace(SESSION_PATH, `$1${fresh}$2`), options, true); }
     }
     throw new ApiError(body && body.error ? body.error : 'No se pudo completar la solicitud.', res.status,
       body && body.field ? body.field : null);

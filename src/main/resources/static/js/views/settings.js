@@ -9,6 +9,7 @@ import { canListen, currentVoice, setVoiceGender, speak, voiceGender } from '../
 import { accountName } from './bank.js';
 
 const HOME_KEY = 'sayso-inicio';
+const SAMPLE = 'Hola, soy tu asistente. Así sueno.';
 
 /** La sección en la que abre la app: 'send' o 'charge'. */
 export function homeSection() {
@@ -132,9 +133,20 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
     if (!b) { return; }
     setVoiceGender(b.dataset.voice);
     render();
-    speak('Hola, soy tu asistente. Así sueno.');
+    speak(SAMPLE, { force: true });
   });
-  $('setVoiceTry').addEventListener('click', () => { speak('Hola, soy tu asistente. Así sueno.'); });
+  // Los navegadores cargan sus voces con calma: si Ajustes ya está abierto, se pone al día cuando llegan.
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.addEventListener('voiceschanged', () => { if (sheet.open) { render(); } });
+  }
+  $('setVoiceTry').addEventListener('click', () => { speak(SAMPLE, { force: true }); });
+  // El botón dice qué pasa: cargando la voz, sonando, o listo para volver a probar.
+  window.addEventListener('sayso:voz', (e) => {
+    const { state, gender } = e.detail;
+    const btn = $('setVoiceTry');
+    if (state === 'idle') { delete btn.dataset.state; delete btn.dataset.gender; } else { btn.dataset.state = state; btn.dataset.gender = gender; }
+    $('setVoiceTryText').textContent = state === 'loading' ? 'Cargando…' : state === 'speaking' ? 'Sonando…' : 'Probar';
+  });
 
   $('setHome').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');

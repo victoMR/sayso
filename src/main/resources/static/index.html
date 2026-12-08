@@ -23,6 +23,7 @@
 <section id="counter" class="counter" role="dialog" aria-modal="true" aria-labelledby="ctTitle" hidden>
   <header class="counter-head">
     <span id="ctTitle" class="counter-title">Modo mostrador</span>
+    <span class="voice-live" role="status" data-gender="female" hidden><span class="voice-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="voice-live-text"></span></span>
     <button id="counterClose" class="btn btn-sm counter-close" type="button">Salir</button>
   </header>
   <div class="counter-body">
@@ -41,6 +42,7 @@
 
   <header class="topbar">
     <span class="brand">Say<b>So</b></span>
+    <span class="voice-live" role="status" data-gender="female" hidden><span class="voice-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="voice-live-text"></span></span>
     <div class="flags">
       <span id="demoChip" class="chip chip-warn" hidden title="La verificación de voz es simulada">Modo demo</span>
       <span id="realChip" class="chip chip-ok" hidden title="Los cobros se generan en CoDi con la API de Pey">Cobros reales · CoDi</span>
@@ -675,10 +677,10 @@
       <div class="set-what"><b id="setVoiceLabel">Voz del asistente</b><small id="setVoiceNote"></small></div>
       <div class="chips">
         <div id="setVoice" class="chips" role="radiogroup" aria-labelledby="setVoiceLabel">
-          <button type="button" role="radio" data-voice="female" aria-checked="true">Mujer</button>
-          <button type="button" role="radio" data-voice="male" aria-checked="false">Hombre</button>
+          <button type="button" role="radio" data-voice="female" aria-checked="true"><i class="voice-dot" aria-hidden="true"></i>Mujer</button>
+          <button type="button" role="radio" data-voice="male" aria-checked="false"><i class="voice-dot" aria-hidden="true"></i>Hombre</button>
         </div>
-        <button id="setVoiceTry" type="button">Probar</button>
+        <button id="setVoiceTry" type="button" class="voice-try"><span id="setVoiceTryText">Probar</span></button>
       </div>
     </li>
     <li class="set-row">

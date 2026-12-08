@@ -65,14 +65,32 @@ export function listenOnce(onPartial) {
 }
 
 export function stopSpeaking() {
+  speakId++; // lo que estuviera por empezar ya no empieza
   if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); }
+  announce('idle');
 }
 
-/** Lee el texto en voz alta; se resuelve al terminar (o a los 20 s como máximo). */
-export function speak(text) {
+// Lo que se ve mientras suena la voz: voice-live.js escucha este aviso. «loading» es desde que se pide hasta que
+// el navegador empieza a hablar (las voces «Natural» de Edge bajan de internet y pueden tardar un momento).
+let speakId = 0;
+function announce(state) {
+  window.dispatchEvent(new CustomEvent('sayso:voz', { detail: { state, gender } }));
+}
+
+/**
+ * Lee el texto en voz alta; se resuelve al terminar (o a los 20 s como máximo).
+ * @param {string} text
+ * @param {{force?: boolean}} [opts] force: habla aunque la voz esté silenciada (el botón «Probar» de Ajustes)
+ */
+export function speak(text, { force = false } = {}) {
   return new Promise((resolve) => {
-    if (muted || !('speechSynthesis' in window) || !text) { resolve(); return; }
-    window.speechSynthesis.cancel();
+    if ((muted && !force) || !('speechSynthesis' in window) || !text) { resolve(); return; }
+    const id = ++speakId;
+    const finish = () => { if (id === speakId) { announce('idle'); } resolve(); };
+    announce('loading');
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    synth.resume(); // Chrome a veces se queda en pausa tras cancelar
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'es-MX';
     const { voice, exact } = currentVoice();
@@ -80,9 +98,11 @@ export function speak(text) {
     // Sin voz de ese género en el navegador: se baja o sube el tono de la que hay.
     if (!exact) { u.pitch = gender === 'male' ? 0.7 : 1.1; }
     u.rate = 0.98;
-    u.onend = resolve;
-    u.onerror = resolve;
-    window.speechSynthesis.speak(u);
-    setTimeout(resolve, 20000);
+    u.onstart = () => { if (id === speakId) { announce('speaking'); } };
+    u.onend = finish;
+    u.onerror = finish;
+    // Chrome pierde el habla si se pide justo después de cancelar: un respiro corto lo evita.
+    setTimeout(() => { if (id === speakId) { synth.speak(u); } }, 60);
+    setTimeout(finish, 20000);
   });
 }
