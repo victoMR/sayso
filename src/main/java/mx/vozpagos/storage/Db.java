@@ -42,14 +42,7 @@ public final class Db implements AutoCloseable {
      * @param migrateUser vacío = se migra con el mismo usuario de la app
      */
     public static Db connect(String url, String user, String password, String migrateUser, String migratePassword) {
-        boolean separate = migrateUser != null && !migrateUser.isBlank();
-        Flyway flyway = Flyway.configure()
-                .dataSource(url, separate ? migrateUser : user, separate ? migratePassword : password)
-                .locations("classpath:db/migration")
-                .load();
-        var result = flyway.migrate();
-        log.info("Base de datos lista (esquema en la versión {}; {} migraciones aplicadas ahora).",
-                result.targetSchemaVersion, result.migrationsExecuted);
+        migrate(url, user, password, migrateUser, migratePassword);
 
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(url);
@@ -62,6 +55,22 @@ public final class Db implements AutoCloseable {
         config.setValidationTimeout(3_000);
         config.setMaxLifetime(25 * 60_000L);
         return new Db(new HikariDataSource(config));
+    }
+
+    /**
+     * Solo las migraciones, sin abrir el grupo de conexiones. El despliegue las corre antes de cambiar el jar
+     * ({@code --solo-migrar}): así las tablas nuevas ya existen y tienen sus permisos cuando arranca la versión
+     * nueva, y el sitio no se cae esperando.
+     */
+    public static void migrate(String url, String user, String password, String migrateUser, String migratePassword) {
+        boolean separate = migrateUser != null && !migrateUser.isBlank();
+        Flyway flyway = Flyway.configure()
+                .dataSource(url, separate ? migrateUser : user, separate ? migratePassword : password)
+                .locations("classpath:db/migration")
+                .load();
+        var result = flyway.migrate();
+        log.info("Base de datos lista (esquema en la versión {}; {} migraciones aplicadas ahora).",
+                result.targetSchemaVersion, result.migrationsExecuted);
     }
 
     public JdbcTemplate jdbc() {
