@@ -15,7 +15,9 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import mx.vozpagos.storage.Db;
 import mx.vozpagos.storage.DurableFiles;
+import org.springframework.dao.DataAccessException;
 
 /**
  * La cuenta bancaria donde el negocio recibe sus cobros CoDi. La app la registra en Pey con la CLABE que
@@ -83,12 +85,23 @@ public final class ReceivingAccounts {
     private String chosenId = "";
     private Instant chosenAt = Instant.EPOCH;
     private final Path file;
+    private final Db db;
     private final Clock clock;
     private volatile PeyClient client;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
     public ReceivingAccounts(Path file, Clock clock) {
+        this(file, clock, null);
+    }
+
+    /**
+     * @param file dónde se guardaba antes (con base de datos, solo se lee una vez para importarlo) o null
+     * @param db   la base de datos (tablas {@code receiving_accounts} y {@code receiving_choice}), o null para
+     *             guardar en el archivo
+     */
+    public ReceivingAccounts(Path file, Clock clock, Db db) {
         this.file = file;
+        this.db = db;
         this.clock = clock;
         load();
     }
@@ -332,6 +345,77 @@ public final class ReceivingAccounts {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (db == null) {
+            loadFile();
+            return;
+        }
+        try {
+            if (db.isEmpty("receiving_accounts") && file != null && Files.isRegularFile(file)) {
+                // Primer arranque con base de datos: se importa lo que había en el archivo, que queda como respaldo.
+                loadFile();
+                saveDb();
+                return;
+            }
+            for (var row : db.jdbc().queryForList("SELECT id, holder, entity, bank, ending, status, error, "
+                    + "registered_ms, checked_ms, activated_ms FROM receiving_accounts ORDER BY ordinal")) {
+                Object activated = row.get("activated_ms");
+                entries.add(new Entry((String) row.get("id"), (String) row.get("holder"), (String) row.get("entity"),
+                        (String) row.get("bank"), (String) row.get("ending"), known((String) row.get("status")),
+                        (String) row.get("error"), Instant.ofEpochMilli(((Number) row.get("registered_ms")).longValue()),
+                        Instant.ofEpochMilli(((Number) row.get("checked_ms")).longValue()),
+                        activated == null ? null : Instant.ofEpochMilli(((Number) activated).longValue())));
+            }
+            for (var row : db.jdbc().queryForList("SELECT chosen_id, chosen_ms FROM receiving_choice WHERE id = 1")) {
+                chosenId = (String) row.get("chosen_id");
+                chosenAt = Instant.ofEpochMilli(((Number) row.get("chosen_ms")).longValue());
+            }
+        } catch (DataAccessException e) {
+            throw new IllegalStateException("No pude leer la cuenta de cobro de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    /** Deja las tablas igual que la memoria, todo dentro de una sola transacción: o queda completo o no cambia. */
+    private void saveDb() {
+        try {
+            db.tx(() -> {
+                var jdbc = db.jdbc();
+                int ordinal = 0;
+                for (Entry e : entries) {
+                    jdbc.update("INSERT INTO receiving_accounts (id, ordinal, holder, entity, bank, ending, status, "
+                            + "error, registered_ms, checked_ms, activated_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                            + "ON DUPLICATE KEY UPDATE ordinal = VALUES(ordinal), holder = VALUES(holder), "
+                            + "entity = VALUES(entity), bank = VALUES(bank), ending = VALUES(ending), "
+                            + "status = VALUES(status), error = VALUES(error), registered_ms = VALUES(registered_ms), "
+                            + "checked_ms = VALUES(checked_ms), activated_ms = VALUES(activated_ms)",
+                            e.id(), ordinal++, e.holder(), "BUSINESS".equals(e.entity()) ? "BUSINESS" : "PERSON",
+                            e.bank(), e.ending(), known(e.status()), e.error() == null ? "" : e.error(),
+                            e.registeredAt().toEpochMilli(), e.checkedAt().toEpochMilli(),
+                            e.activatedAt() == null ? null : e.activatedAt().toEpochMilli());
+                }
+                if (entries.isEmpty()) {
+                    jdbc.update("DELETE FROM receiving_accounts");
+                } else {
+                    // Las que ya no están en la lista (solo se guardan las últimas cinco) salen de la tabla.
+                    String marks = String.join(", ", java.util.Collections.nCopies(entries.size(), "?"));
+                    jdbc.update("DELETE FROM receiving_accounts WHERE id NOT IN (" + marks + ")",
+                            entries.stream().map(Entry::id).toArray());
+                }
+                if (chosenId.isEmpty()) {
+                    jdbc.update("DELETE FROM receiving_choice");
+                } else {
+                    jdbc.update("INSERT INTO receiving_choice (id, chosen_id, chosen_ms) VALUES (1, ?, ?) "
+                            + "ON DUPLICATE KEY UPDATE chosen_id = VALUES(chosen_id), chosen_ms = VALUES(chosen_ms)",
+                            chosenId, chosenAt.toEpochMilli());
+                }
+            });
+            DurableFiles.storeSaved("receiving_accounts");
+        } catch (RuntimeException e) {
+            DurableFiles.storeFailed("receiving_accounts", e);
+            throw new IllegalStateException("No pude guardar la cuenta de cobro: " + e.getClass().getSimpleName(), e);
+        }
+    }
+
+    private void loadFile() {
         if (file == null || !Files.isRegularFile(file)) {
             return;
         }
@@ -352,6 +436,10 @@ public final class ReceivingAccounts {
     }
 
     private void save() {
+        if (db != null) {
+            saveDb();
+            return;
+        }
         if (file == null) {
             return;
         }

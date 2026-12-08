@@ -29,7 +29,10 @@ import mx.vozpagos.voice.OnnxSpeakerVerifier;
 import mx.vozpagos.voice.SpeakerVerifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import mx.vozpagos.storage.Db;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -44,10 +47,28 @@ public class AppConfig {
         return Clock.systemUTC();
     }
 
+    /**
+     * La base de datos (MariaDB). Solo existe con {@code vozpagos.db.url}: sin ella, todo se guarda en archivos
+     * JSON como antes. Al crearse corre las migraciones (Flyway) y, si falta algo o no responde, la app no arranca:
+     * es mejor no abrir que abrir guardando en otro lado.
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnExpression("'${vozpagos.db.url:}' != ''")
+    public Db db(@Value("${vozpagos.db.url}") String url, @Value("${vozpagos.db.user:sayso_app}") String user,
+                 @Value("${vozpagos.db.password:}") String password,
+                 @Value("${vozpagos.db.migrate-user:}") String migrateUser,
+                 @Value("${vozpagos.db.migrate-password:}") String migratePassword) {
+        Db db = Db.connect(url, user, password, migrateUser, migratePassword);
+        log.info("Datos en la base de datos (cuentas, sesiones, cuenta donde se recibe, libro de cobros, "
+                + "bitácora de auditoría y bloqueos).");
+        return db;
+    }
+
     @Bean
     public mx.vozpagos.accounts.Accounts accounts(
-            @Value("${vozpagos.accounts.file:data/agenda/usuarios.json}") String file, Clock clock) {
-        return new mx.vozpagos.accounts.Accounts(file.isBlank() ? null : Path.of(file), clock);
+            @Value("${vozpagos.accounts.file:data/agenda/usuarios.json}") String file, Clock clock,
+            ObjectProvider<Db> db) {
+        return new mx.vozpagos.accounts.Accounts(file.isBlank() ? null : Path.of(file), clock, db.getIfAvailable());
     }
 
     @Bean
@@ -66,7 +87,13 @@ public class AppConfig {
     }
 
     @Bean
-    public AuditLog auditLog(@Value("${vozpagos.audit.file:data/agenda/bitacora.jsonl}") String file) {
+    public AuditLog auditLog(@Value("${vozpagos.audit.file:data/agenda/bitacora.jsonl}") String file,
+                             ObjectProvider<Db> db) {
+        Db database = db.getIfAvailable();
+        if (database != null) {
+            log.info("Bitácora de auditoría en la tabla audit_events (solo-anexar).");
+            return new mx.vozpagos.security.JdbcAuditLog(database, file.isBlank() ? null : Path.of(file));
+        }
         if (file.isBlank()) {
             return new InMemoryAuditLog();
         }
@@ -94,8 +121,9 @@ public class AppConfig {
     /** La cuenta bancaria donde el negocio recibe sus cobros. Con cobros de demostración no se usa. */
     @Bean
     public mx.vozpagos.payments.ReceivingAccounts receivingAccounts(Clock clock,
-            @Value("${vozpagos.receiving.file:data/agenda/cuenta-cobro.json}") String file) {
-        return new mx.vozpagos.payments.ReceivingAccounts(file.isBlank() ? null : Path.of(file), clock);
+            @Value("${vozpagos.receiving.file:data/agenda/cuenta-cobro.json}") String file, ObjectProvider<Db> db) {
+        return new mx.vozpagos.payments.ReceivingAccounts(file.isBlank() ? null : Path.of(file), clock,
+                db.getIfAvailable());
     }
 
     @Bean
@@ -107,14 +135,18 @@ public class AppConfig {
             @Value("${vozpagos.pey.charge-ttl-seconds:600}") long peyTtlSeconds,
             @Value("${vozpagos.pey.poll-seconds:5}") long peyPollSeconds,
             @Value("${vozpagos.pey.timeout-seconds:15}") long peyTimeoutSeconds,
-            @Value("${vozpagos.public-url:}") String publicUrl) {
+            @Value("${vozpagos.public-url:}") String publicUrl, ObjectProvider<Db> db) {
         boolean pey = "pey".equalsIgnoreCase(kind);
         if (!pey && !"mock".equalsIgnoreCase(kind)) {
             throw new IllegalStateException("vozpagos.gateway debe ser 'mock' o 'pey'");
         }
-        InMemoryPaymentGateway demo = InMemoryPaymentGateway.withDemoData(clock, settings,
-                ledgerFile.isBlank() ? null : java.nio.file.Path.of(ledgerFile));
-        String book = ledgerFile.isBlank() ? "solo en memoria"
+        Db database = db.getIfAvailable();
+        java.nio.file.Path legacyLedger = ledgerFile.isBlank() ? null : java.nio.file.Path.of(ledgerFile);
+        InMemoryPaymentGateway demo = database != null
+                ? InMemoryPaymentGateway.withDemoData(clock, settings, database, legacyLedger)
+                : InMemoryPaymentGateway.withDemoData(clock, settings, legacyLedger);
+        String book = database != null ? "base de datos" + (demo.restored() ? " (recuperado)" : " (nuevo)")
+                : ledgerFile.isBlank() ? "solo en memoria"
                 : ledgerFile + (demo.restored() ? " (recuperado)" : " (nuevo)");
         if (!pey) {
             log.info("Pasarela de pagos de demostración (no mueve dinero real). Libro: {}.", book);
@@ -176,9 +208,9 @@ public class AppConfig {
     public ConfirmationService confirmationService(PaymentGateway gateway, SpeakerVerifier verifier,
                                                    SecondFactor secondFactor, SpeechTranscriber transcriber,
                                                    AuditLog auditLog, Settings settings, Clock clock,
-            @Value("${vozpagos.lockout.file:data/agenda/bloqueos.json}") String lockoutFile) {
+            @Value("${vozpagos.lockout.file:data/agenda/bloqueos.json}") String lockoutFile, ObjectProvider<Db> db) {
         return new ConfirmationService(gateway, verifier, secondFactor, transcriber, auditLog, settings, clock,
-                lockoutFile.isBlank() ? null : Path.of(lockoutFile));
+                lockoutFile.isBlank() ? null : Path.of(lockoutFile), db.getIfAvailable());
     }
 
     /** Intérpretes de frases en el orden de vozpagos.ai.mode (por ejemplo «groq,claude»). */

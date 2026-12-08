@@ -1,8 +1,12 @@
 package mx.vozpagos.api;
 
 import java.lang.management.ManagementFactory;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import mx.vozpagos.storage.Db;
 import mx.vozpagos.storage.DurableFiles;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,9 +32,20 @@ public class HealthController {
     public record Health(String status, long uptimeSeconds, Storage storage) {
     }
 
+    private final ObjectProvider<Db> db;
+
+    public HealthController(ObjectProvider<Db> db) {
+        this.db = db;
+    }
+
     @GetMapping("/api/health")
     public ResponseEntity<Health> health() {
-        List<DurableFiles.Failure> failing = DurableFiles.failures();
+        List<DurableFiles.Failure> failing = new ArrayList<>(DurableFiles.failures());
+        Db database = db.getIfAvailable();
+        // Si la base no responde, la app no puede guardar nada: eso también es «degradada».
+        if (database != null && !database.ping()) {
+            failing.add(new DurableFiles.Failure("mariadb", Instant.now(), "SinRespuesta"));
+        }
         boolean ok = failing.isEmpty();
         long uptime = ManagementFactory.getRuntimeMXBean().getUptime() / 1000;
         return ResponseEntity.status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)

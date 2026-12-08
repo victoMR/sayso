@@ -21,7 +21,10 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import mx.vozpagos.storage.Db;
 import mx.vozpagos.storage.DurableFiles;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 
 /**
  * Cuentas para entrar a la app: nombre, correo y contraseña, y las sesiones abiertas.
@@ -32,6 +35,11 @@ import mx.vozpagos.storage.DurableFiles;
  *
  * <p>Las contraseñas nunca se guardan: se guarda su derivado PBKDF2-HMAC-SHA256 con sal propia. De las
  * sesiones se guarda el SHA-256 de la ficha, no la ficha: quien lea el archivo no puede entrar con él.
+ *
+ * <p>Con base de datos ({@link Db}) las cuentas y las sesiones viven en las tablas {@code accounts} y
+ * {@code sessions}: cada alta, sesión abierta o cerrada es una escritura transaccional, y el correo es único por
+ * restricción de la base, no solo por la revisión del código. La memoria es una copia de lo leído al arrancar. Sin
+ * base, se guardan en el archivo JSON de siempre.
  */
 public final class Accounts {
 
@@ -78,18 +86,29 @@ public final class Accounts {
     private final Map<String, Stored> accounts = new LinkedHashMap<>();
     private final Map<String, Session> sessions = new LinkedHashMap<>();
     private final Path file;
+    private final Db db;
     private final Clock clock;
     private final int iterations;
     /** Para gastar el mismo tiempo cuando el correo no existe: no se nota desde fuera cuáles tienen cuenta. */
     private final byte[] decoySalt = new byte[16];
 
     public Accounts(Path file, Clock clock) {
-        this(file, clock, DEFAULT_ITERATIONS);
+        this(file, clock, DEFAULT_ITERATIONS, null);
+    }
+
+    /** @param db la base de datos, o null para guardar en {@code file} (o solo en memoria si tampoco hay archivo) */
+    public Accounts(Path file, Clock clock, Db db) {
+        this(file, clock, DEFAULT_ITERATIONS, db);
     }
 
     /** Para pruebas: menos vueltas de PBKDF2, que con las de verdad cada contraseña tarda décimas de segundo. */
     Accounts(Path file, Clock clock, int iterations) {
+        this(file, clock, iterations, null);
+    }
+
+    Accounts(Path file, Clock clock, int iterations, Db db) {
         this.file = file;
+        this.db = db;
         this.clock = clock;
         this.iterations = iterations;
         random.nextBytes(decoySalt);
@@ -173,7 +192,7 @@ public final class Accounts {
                 iterations, clock.instant().getEpochSecond());
         accounts.put(cleanEmail, stored);
         try {
-            save();
+            persistAccount(stored);
         } catch (RuntimeException e) {
             accounts.remove(cleanEmail); // que nadie crea que tiene cuenta si no quedó guardada
             throw e;
@@ -207,9 +226,9 @@ public final class Accounts {
         random.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         prune();
-        sessions.put(fingerprint(token), new Session(account.email(),
-                clock.instant().plus(SESSION_TTL).getEpochSecond()));
-        saveQuietly();
+        Session session = new Session(account.email(), clock.instant().plus(SESSION_TTL).getEpochSecond());
+        sessions.put(fingerprint(token), session);
+        persistSession(fingerprint(token), session);
         return token;
     }
 
@@ -228,17 +247,25 @@ public final class Accounts {
 
     public synchronized void closeSession(String token) {
         if (token != null && !token.isBlank() && sessions.remove(fingerprint(token)) != null) {
-            saveQuietly();
+            forgetSession(fingerprint(token));
         }
     }
 
     private void prune() {
         long now = clock.instant().getEpochSecond();
         sessions.values().removeIf(s -> s.expires() <= now);
+        if (db != null) {
+            try {
+                db.jdbc().update("DELETE FROM sessions WHERE expires <= ?", now);
+            } catch (DataAccessException e) {
+                // Se vuelve a intentar en la siguiente sesión que se abra; las vencidas no entran de todos modos.
+            }
+        }
         var oldest = sessions.keySet().iterator();
         while (sessions.size() >= MAX_SESSIONS && oldest.hasNext()) {
-            oldest.next();
+            String id = oldest.next();
             oldest.remove();
+            forgetSession(id);
         }
     }
 
@@ -270,6 +297,101 @@ public final class Accounts {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
+        if (db == null) {
+            loadFile();
+            return;
+        }
+        try {
+            if (db.isEmpty("accounts") && file != null && Files.isRegularFile(file)) {
+                // Primer arranque con base de datos: lo que había en el archivo pasa a las tablas, una sola vez y
+                // en una sola transacción. El archivo no se toca: queda como respaldo.
+                loadFile();
+                importToDb();
+                return;
+            }
+            for (var row : db.jdbc().queryForList(
+                    "SELECT email, name, salt, hash, iterations, created_at FROM accounts ORDER BY id")) {
+                Stored s = new Stored((String) row.get("name"), (String) row.get("email"), (String) row.get("salt"),
+                        (String) row.get("hash"), ((Number) row.get("iterations")).intValue(),
+                        ((Number) row.get("created_at")).longValue());
+                accounts.put(s.email(), s);
+            }
+            for (var row : db.jdbc().queryForList("SELECT s.id, a.email, s.expires FROM sessions s "
+                    + "JOIN accounts a ON a.id = s.account_id WHERE s.expires > ?", clock.instant().getEpochSecond())) {
+                sessions.put((String) row.get("id"), new Session((String) row.get("email"),
+                        ((Number) row.get("expires")).longValue()));
+            }
+        } catch (DataAccessException e) {
+            throw new IllegalStateException("No pude leer las cuentas de la base de datos: " + e.getMessage(), e);
+        }
+    }
+
+    private void importToDb() {
+        db.tx(() -> {
+            for (Stored a : accounts.values()) {
+                insertAccount(a);
+            }
+            for (var entry : sessions.entrySet()) {
+                insertSession(entry.getKey(), entry.getValue());
+            }
+        });
+    }
+
+    private void insertAccount(Stored a) {
+        db.jdbc().update("INSERT INTO accounts (email, name, salt, hash, iterations, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                a.email(), a.name(), a.salt(), a.hash(), a.iterations(), a.createdAt());
+    }
+
+    private void insertSession(String id, Session s) {
+        db.jdbc().update("INSERT INTO sessions (id, account_id, expires) SELECT ?, id, ? FROM accounts WHERE email = ?",
+                id, s.expires(), s.email());
+    }
+
+    /** El alta de una cuenta: una fila en la base (o el archivo). El correo repetido lo rechaza la base misma. */
+    private void persistAccount(Stored stored) {
+        if (db == null) {
+            save();
+            return;
+        }
+        try {
+            insertAccount(stored);
+            DurableFiles.storeSaved("accounts");
+        } catch (DuplicateKeyException e) {
+            throw new Invalid("email", "Ya hay una cuenta con ese correo. Entra con tu contraseña.", true);
+        } catch (DataAccessException e) {
+            DurableFiles.storeFailed("accounts", e);
+            throw new IllegalStateException("No pude guardar las cuentas: " + e.getClass().getSimpleName(), e);
+        }
+    }
+
+    /** Una sesión que no se pudo guardar sigue sirviendo hasta el siguiente reinicio: no se tira el inicio. */
+    private void persistSession(String id, Session s) {
+        if (db == null) {
+            saveQuietly();
+            return;
+        }
+        try {
+            insertSession(id, s);
+            DurableFiles.storeSaved("sessions");
+        } catch (DataAccessException e) {
+            DurableFiles.storeFailed("sessions", e);
+        }
+    }
+
+    private void forgetSession(String id) {
+        if (db == null) {
+            saveQuietly();
+            return;
+        }
+        try {
+            db.jdbc().update("DELETE FROM sessions WHERE id = ?", id);
+            DurableFiles.storeSaved("sessions");
+        } catch (DataAccessException e) {
+            DurableFiles.storeFailed("sessions", e);
+        }
+    }
+
+    private void loadFile() {
         if (file == null || !Files.isRegularFile(file)) {
             return;
         }

@@ -62,6 +62,8 @@ public class ConfirmationService {
 
     /** Archivo donde se guardan los intentos fallidos y bloqueos, o null para no guardarlos. */
     private final java.nio.file.Path lockoutFile;
+    /** La base de datos (tabla lockouts), o null para guardarlos en {@code lockoutFile}. */
+    private final mx.vozpagos.storage.Db db;
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
             new com.fasterxml.jackson.databind.ObjectMapper();
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ConfirmationService.class);
@@ -78,7 +80,18 @@ public class ConfirmationService {
     public ConfirmationService(PaymentGateway gateway, SpeakerVerifier verifier, SecondFactor secondFactor,
                                SpeechTranscriber transcriber, AuditLog audit, Settings settings, Clock clock,
                                java.nio.file.Path lockoutFile) {
+        this(gateway, verifier, secondFactor, transcriber, audit, settings, clock, lockoutFile, null);
+    }
+
+    /**
+     * @param db si hay base de datos, los bloqueos viven en la tabla {@code lockouts} y {@code lockoutFile} solo
+     *           se lee, una vez, para importar lo que había
+     */
+    public ConfirmationService(PaymentGateway gateway, SpeakerVerifier verifier, SecondFactor secondFactor,
+                               SpeechTranscriber transcriber, AuditLog audit, Settings settings, Clock clock,
+                               java.nio.file.Path lockoutFile, mx.vozpagos.storage.Db db) {
         this.lockoutFile = lockoutFile;
+        this.db = db;
         loadLockouts();
         this.gateway = gateway;
         this.verifier = verifier;
@@ -283,6 +296,57 @@ public class ConfirmationService {
     }
 
     private void loadLockouts() {
+        if (db != null) {
+            loadLockoutsDb();
+            return;
+        }
+        loadLockoutsFile();
+    }
+
+    private void loadLockoutsDb() {
+        try {
+            if (db.isEmpty("lockouts") && lockoutFile != null && java.nio.file.Files.exists(lockoutFile)) {
+                loadLockoutsFile();
+                saveLockoutsDb();
+                return;
+            }
+            for (var row : db.jdbc().queryForList(
+                    "SELECT user_id, consecutive_failures, locked_until_ms FROM lockouts")) {
+                Lockout l = new Lockout();
+                l.consecutiveFailures = ((Number) row.get("consecutive_failures")).intValue();
+                Object until = row.get("locked_until_ms");
+                l.lockedUntil = until == null ? null : Instant.ofEpochMilli(((Number) until).longValue());
+                lockouts.put((String) row.get("user_id"), l);
+            }
+        } catch (org.springframework.dao.DataAccessException e) {
+            lockouts.clear();
+            log.warn("No se pudieron leer los bloqueos de la base; se empieza sin bloqueos. ({})",
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /** Deja la tabla igual que la memoria en una sola transacción. */
+    private void saveLockoutsDb() {
+        try {
+            db.tx(() -> {
+                db.jdbc().update("DELETE FROM lockouts");
+                lockouts.forEach((user, l) -> {
+                    synchronized (l) {
+                        db.jdbc().update("INSERT INTO lockouts (user_id, consecutive_failures, locked_until_ms) VALUES (?, ?, ?)",
+                                user.length() > 80 ? user.substring(0, 80) : user, Math.max(0, l.consecutiveFailures),
+                                l.lockedUntil == null ? null : l.lockedUntil.toEpochMilli());
+                    }
+                });
+            });
+            mx.vozpagos.storage.DurableFiles.storeSaved("lockouts");
+        } catch (RuntimeException e) {
+            mx.vozpagos.storage.DurableFiles.storeFailed("lockouts", e);
+            // El bloqueo sigue valiendo en memoria; solo no sobreviviría a un reinicio.
+            log.warn("No se pudieron guardar los bloqueos en la base: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    private void loadLockoutsFile() {
         if (lockoutFile == null || !java.nio.file.Files.exists(lockoutFile)) {
             return;
         }
@@ -303,6 +367,10 @@ public class ConfirmationService {
     }
 
     private synchronized void saveLockouts() {
+        if (db != null) {
+            saveLockoutsDb();
+            return;
+        }
         if (lockoutFile == null) {
             return;
         }

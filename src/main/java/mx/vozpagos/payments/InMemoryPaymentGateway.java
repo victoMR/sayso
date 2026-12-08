@@ -63,8 +63,8 @@ public class InMemoryPaymentGateway implements PaymentGateway {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InMemoryPaymentGateway.class);
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** Archivo JSON del libro, o null para no guardarlo. */
-    private Path file;
+    /** Dónde se guarda el libro (archivo o base de datos), o null para no guardarlo. */
+    private LedgerStore store;
     private boolean restored;
 
     /**
@@ -72,17 +72,39 @@ public class InMemoryPaymentGateway implements PaymentGateway {
      * cual; si no existe (o no se puede leer) se empieza con los datos de demostración.
      */
     public static InMemoryPaymentGateway withDemoData(Clock clock, Settings settings, Path file) {
-        if (file != null && Files.exists(file)) {
-            InMemoryPaymentGateway saved = new InMemoryPaymentGateway(clock, settings);
-            if (saved.load(file) && saved.balances.containsKey(settings.demoAccountId())) {
-                saved.file = file;
-                saved.restored = true;
-                return saved;
+        return withStore(clock, settings, file == null ? null : new FileLedgerStore(file));
+    }
+
+    /**
+     * Lo mismo, guardando el libro en la base de datos. Si las tablas están vacías y {@code legacyFile} existe, el
+     * libro de archivo se importa una sola vez.
+     */
+    public static InMemoryPaymentGateway withDemoData(Clock clock, Settings settings, mx.vozpagos.storage.Db db,
+                                                      Path legacyFile) {
+        return withStore(clock, settings, db == null ? null : new JdbcLedgerStore(db, legacyFile));
+    }
+
+    static InMemoryPaymentGateway withStore(Clock clock, Settings settings, LedgerStore store) {
+        if (store != null) {
+            JsonNode root = null;
+            boolean readable = true;
+            try {
+                root = store.load().orElse(null);
+            } catch (IOException | RuntimeException e) {
+                readable = false;
             }
-            setAside(file);
+            if (root != null || !readable) {
+                InMemoryPaymentGateway saved = new InMemoryPaymentGateway(clock, settings);
+                if (readable && saved.apply(root) && saved.balances.containsKey(settings.demoAccountId())) {
+                    saved.store = store;
+                    saved.restored = true;
+                    return saved;
+                }
+                store.setAside();
+            }
         }
         InMemoryPaymentGateway fresh = withDemoData(clock, settings);
-        fresh.file = file;
+        fresh.store = store;
         fresh.save();
         return fresh;
     }
@@ -90,18 +112,6 @@ public class InMemoryPaymentGateway implements PaymentGateway {
     /** ¿Arrancó con un libro guardado? */
     public boolean restored() {
         return restored;
-    }
-
-    // Un archivo ilegible no se pisa: se aparta para poder revisarlo.
-    private static void setAside(Path file) {
-        try {
-            Files.move(file, file.resolveSibling(file.getFileName() + ".ilegible"),
-                    StandardCopyOption.REPLACE_EXISTING);
-            log.warn("No se pudo leer el libro guardado; se apartó como {}.ilegible y se empieza de nuevo.",
-                    file.getFileName());
-        } catch (IOException e) {
-            log.warn("No se pudo leer ni apartar el libro guardado {}: {}", file, e.toString());
-        }
     }
 
     private static ObjectNode receiptJson(TransferReceipt r) {
@@ -131,7 +141,7 @@ public class InMemoryPaymentGateway implements PaymentGateway {
 
     /** Guarda el libro completo. Escribe a un temporal y lo renombra, para no dejar un archivo a medias. */
     private void save() {
-        if (file == null) {
+        if (store == null) {
             return;
         }
         ObjectNode root = JSON.createObjectNode();
@@ -182,21 +192,16 @@ public class InMemoryPaymentGateway implements PaymentGateway {
             n.set("receipt", receiptJson(t.receipt()));
         });
         try {
-            Path dir = file.toAbsolutePath().getParent();
-            Files.createDirectories(dir);
-            Path tmp = Files.createTempFile(dir, "libro", ".tmp");
-            Files.writeString(tmp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
-            DurableFiles.replace(tmp, file);
+            store.save(root);
         } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            // La operación ya quedó en memoria: no se deshace por no poder escribir, pero se avisa.
-            log.warn("No se pudo guardar el libro de la pasarela de demostración en {}: {}", file, e.toString());
+            // La operación ya quedó en memoria: no se deshace por no poder escribir. El almacén ya anotó la falla
+            // para /api/health; aquí solo se deja constancia en el registro.
+            log.warn("No se pudo guardar el libro de la pasarela en {}: {}", store.describe(), e.toString());
         }
     }
 
-    private boolean load(Path from) {
+    private boolean apply(JsonNode root) {
         try {
-            JsonNode root = JSON.readTree(Files.readString(from));
             root.path("balances").fields().forEachRemaining(e -> {
                 if (e.getValue().asLong() < 0) {
                     throw new IllegalArgumentException("saldo negativo");
@@ -234,7 +239,7 @@ public class InMemoryPaymentGateway implements PaymentGateway {
                         text(n, "toContactId"), n.path("amountCentavos").asLong(), key), receiptOf(n.path("receipt"))));
             }
             return !balances.isEmpty();
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             return false;
         }
     }

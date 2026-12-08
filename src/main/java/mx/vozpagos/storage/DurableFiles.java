@@ -76,6 +76,18 @@ public final class DurableFiles {
         }
     }
 
+    /** Anota que una tabla de la base no se pudo guardar; sale en /api/health igual que un archivo. */
+    public static void storeFailed(String store, Exception cause) {
+        failed(Path.of("mariadb-" + store), cause);
+    }
+
+    /** Anota que esa tabla volvió a guardar bien. */
+    public static void storeSaved(String store) {
+        if (FAILING.remove(key(Path.of("mariadb-" + store))) != null) {
+            log.info("{} se volvió a guardar bien en la base.", store);
+        }
+    }
+
     /** Los archivos que hoy no se están pudiendo guardar, del más antiguo al más reciente. */
     public static List<Failure> failures() {
         return FAILING.values().stream().sorted(Comparator.comparing(Failure::since)).toList();
