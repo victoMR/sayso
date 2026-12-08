@@ -30,7 +30,9 @@ class AccessGateTest {
     void withoutTheCodeOnlyStatusTheInterfaceAndTheWebhookAnswer() throws Exception {
         mvc.perform(get("/api/status")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessRequired").value(true));
-        mvc.perform(get("/index.html")).andExpect(status().isOk());
+        // La interfaz abre sin código: el archivo y la página sin «.html» (que se sirve con un forward).
+        mvc.perform(get("/css/app.css")).andExpect(status().isOk());
+        mvc.perform(get("/index")).andExpect(status().isOk());
         mvc.perform(post("/api/sessions")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/enrollment")).andExpect(status().isUnauthorized());
         // El webhook no pasa por esta puerta: tiene la suya (aquí, 404 porque la pasarela es la de demostración).
