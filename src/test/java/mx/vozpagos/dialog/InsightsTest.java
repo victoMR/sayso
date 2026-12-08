@@ -50,7 +50,7 @@ class InsightsTest {
     @Test
     void theGreetingLeadsWithTheWeeklyTransferThatIsDueToday() {
         DialogReply r = engine.start(session);
-        assertEquals("Hola. Tu saldo es de 12,500 pesos. " + HABIT, r.say());
+        assertEquals(HABIT, r.say(), "abre solo con lo suyo, sin «Hola» ni saldo");
         assertEquals(Kind.HABIT_DUE, session.insight().kind());
         assertEquals("Envía 500 pesos a María Hernández", session.insight().offer());
         // Un solo envío a Juan Pérez no es costumbre.
@@ -197,9 +197,9 @@ class InsightsTest {
     }
 
     @Test
-    void withoutInsightsTheGreetingIsTheUsualOne() {
+    void withoutInsightsTheAssistantOpensWithNothing() {
         DialogSession plain = new DialogSession("s2", USER, f.clock.instant());
-        assertTrue(f.engine.start(plain).say().contains("¿Qué quieres hacer?"));
+        assertEquals("", f.engine.start(plain).say());
         assertTrue(f.engine.nextInsight(plain).isEmpty());
     }
 }

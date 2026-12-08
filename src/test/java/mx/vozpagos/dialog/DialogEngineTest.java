@@ -36,9 +36,9 @@ class DialogEngineTest {
     // ------------------------------------------------------------------ saldo
 
     @Test
-    void greetingTellsTheBalance() {
+    void theConversationStartsEmptyAndThePersonSpeaksFirst() {
         DialogReply reply = f.engine.start(session);
-        assertTrue(reply.say().contains("12,500 pesos"), reply.say());
+        assertEquals("", reply.say(), "sin aviso propio no hay saludo ni texto de relleno");
         assertEquals(DialogState.IDLE, reply.state());
     }
 

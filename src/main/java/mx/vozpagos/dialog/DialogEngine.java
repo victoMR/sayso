@@ -227,11 +227,15 @@ public class DialogEngine {
         return String.join(", ", names);
     }
 
-    /** Saludo inicial con el saldo. */
+    /**
+     * Apertura de la conversación. La persona habla primero: no hay saludo ni texto de relleno (el saldo ya está
+     * a la vista). El asistente solo abre si tiene algo concreto de esta persona que avisar, como una costumbre o
+     * un pago; si no, la respuesta va sin texto.
+     */
     public DialogReply start(DialogSession session) {
         synchronized (session) {
             try {
-                long balance = gateway.balanceCentavos(session.userId());
+                gateway.balanceCentavos(session.userId()); // si la pasarela no responde, se dice aquí y no después
                 // Los cobros que ya estaban pagados al abrir no son noticia.
                 for (Insights.Insight i : currentInsights(session)) {
                     if (i.kind() == Insights.Kind.PAYMENT_RECEIVED) {
@@ -239,10 +243,9 @@ public class DialogEngine {
                     }
                 }
                 Insights.Insight first = deliver(session);
-                return reply(session, "Hola. Tu saldo es de " + Money.spoken(balance) + ". "
-                        + (first == null ? "¿Qué quieres hacer? " + HELP_TEXT : first.text()));
+                return reply(session, first == null ? "" : first.text());
             } catch (PaymentException e) {
-                return reply(session, "Hola. Por ahora no pude consultar tu saldo. " + e.getMessage());
+                return reply(session, "Por ahora no pude consultar tu saldo. " + e.getMessage());
             }
         }
     }
