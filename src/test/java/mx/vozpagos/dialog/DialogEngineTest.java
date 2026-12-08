@@ -43,6 +43,24 @@ class DialogEngineTest {
     }
 
     @Test
+    void whoAreYouIsAnsweredInsteadOfNotUnderstood() {
+        for (String ask : new String[] {"quien eres", "¿Quién eres?", "quién eres tú", "hola, ¿quién eres?", "cómo te llamas",
+                "qué haces", "para qué sirves"}) {
+            DialogReply reply = say(ask);
+            assertTrue(reply.say().contains("Soy SaySo"), ask + " -> " + reply.say());
+            assertEquals(DialogState.IDLE, reply.state());
+        }
+    }
+
+    @Test
+    void greetingsAndThanksGetAShortAnswerButACommandIsNotSwallowed() {
+        assertTrue(say("hola").say().contains("¿Qué necesitas?"));
+        assertEquals("A la orden.", say("gracias").say());
+        DialogReply charge = say("hola, cobra 150 pesos por tacos");
+        assertTrue(!charge.say().contains("¿Qué necesitas?"), charge.say());
+    }
+
+    @Test
     void balanceQuestion() {
         assertTrue(say("¿Cuál es mi saldo?").say().contains("12,500 pesos"));
         assertTrue(say("cuánto tengo").say().contains("12,500 pesos"));

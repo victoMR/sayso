@@ -46,8 +46,19 @@ public class DialogEngine {
 
     public static final int MAX_UTTERANCE_CHARS = 300;
 
-    private static final String HELP_TEXT = "Puedes decir: ¿cuál es mi saldo?, transfiere 200 pesos a Juan, "
-            + "o cobrar 150 pesos. Para detener cualquier operación di: cancelar.";
+    private static final String HELP_TEXT = "Puedes decir: cobra 150 pesos por tacos, ¿cuánto vendí hoy?, "
+            + "apúntale 80 a doña Mari, ¿cuál es mi saldo? o transfiere 200 pesos a Juan. "
+            + "Para detener cualquier operación di: cancelar.";
+    private static final String ABOUT_TEXT = "Soy SaySo, tu asistente para cobrar con CoDi. Me dices cuánto y te "
+            + "muestro el código QR para que tu cliente pague desde su banco. También llevo tu fiado, las "
+            + "cooperachas y las ventas del día. Pregúntame, por ejemplo: ¿cuánto vendí hoy?";
+    // Charla básica, ya normalizada (sin acentos ni mayúsculas): quién es el asistente, saludos y gracias.
+    private static final Pattern ABOUT = Pattern.compile("^(hola )?(quien|que) (eres|es)( tu)?( eres)?$|"
+            + "^(hola )?como te llamas$|^cual es tu nombre$|^(para )?que sirves$|^que haces$|^que eres( tu)?$|"
+            + "^quien te (hizo|creo)$|^presentate$|^de que se trata( esto)?$|^que es (esto|saysoo?)$");
+    private static final Pattern GREETING = Pattern.compile(
+            "^(hola|hey|buenas|buenos dias|buenas tardes|buenas noches|que tal)( (asistente|saysoo?))?$");
+    private static final Pattern THANKS = Pattern.compile("^(muchas )?gracias( asistente)?$|^ok gracias$");
     private static final Set<Intent> DESK = EnumSet.of(Intent.SALES, Intent.PENDING_CHARGES, Intent.CLOSE_DAY);
     private static final int MAX_SPOKEN_ITEMS = 4;
     private static final Set<String> CHOICE_FILLERS = Set.of("a", "al", "el", "la", "de", "es", "para", "con");
@@ -441,6 +452,22 @@ public class DialogEngine {
         return dispatch(session, text, utterance, true);
     }
 
+    /** Quién es el asistente, un saludo o un gracias; null si la frase es otra cosa. */
+    private DialogReply smallTalk(DialogSession session, String text) {
+        String t = text.strip();
+        if (ABOUT.matcher(t).matches()) {
+            return reply(session, ABOUT_TEXT);
+        }
+        if (GREETING.matcher(t).matches()) {
+            return reply(session, "Hola. ¿Qué necesitas? Puedes cobrar, apuntar un fiado o preguntarme cuánto "
+                    + "vendiste hoy.");
+        }
+        if (THANKS.matcher(t).matches()) {
+            return reply(session, "A la orden.");
+        }
+        return null;
+    }
+
     private DialogReply dispatch(DialogSession session, String text, String utterance, boolean useAi) {
         Intent intent = IntentParser.parse(text);
         session.understoodBy = "reglas";
@@ -463,6 +490,13 @@ public class DialogEngine {
             if (IntentParser.isDenial(text)) {
                 return reply(session, offer.startsWith("Genera") ? "De acuerdo, no genero el cobro."
                         : "De acuerdo, no lo envío.");
+            }
+        }
+        // Charla básica: no depende de la IA, y «quién eres» ya no cae en «no te entendí».
+        if (session.state == DialogState.IDLE) {
+            DialogReply chat = smallTalk(session, text);
+            if (chat != null) {
+                return chat;
             }
         }
         // «Que sea cada semana», dicho mientras se arma un cobro.
