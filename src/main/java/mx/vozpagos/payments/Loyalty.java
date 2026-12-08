@@ -16,7 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 
 /**
  * Tarjeta de sellos del negocio: cada compra pagada en su tienda da un sello y, al juntar los que pide el
@@ -47,12 +48,17 @@ public class Loyalty {
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Program> programs = new LinkedHashMap<>();
     private final Map<String, Card> cards = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
     private final Clock clock;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
     public Loyalty(Path file, Clock clock) {
-        this.file = file;
+        this(file, clock, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Loyalty(Path file, Clock clock, Db db) {
+        this.snap = Snapshot.of("loyalty", "la tarjeta de sellos", file, db);
         this.clock = clock;
         load();
     }
@@ -145,11 +151,12 @@ public class Loyalty {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            JsonNode root = json.readTree(file.toFile());
+            JsonNode root = loaded;
             root.path("programs").fields().forEachRemaining(e -> programs.put(e.getKey(),
                     new Program(e.getValue().path("goal").asInt(), e.getValue().path("reward").asText())));
             for (JsonNode c : root.path("cards")) {
@@ -159,13 +166,13 @@ public class Loyalty {
                         Instant.parse(c.path("updatedAt").asText()));
                 cards.put(card.token(), card);
             }
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer las tarjetas de sellos en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las tarjetas de sellos: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -179,16 +186,6 @@ public class Loyalty {
                 n.put("lastRedeemedAt", c.lastRedeemedAt().toString());
             }
         }
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar las tarjetas de sellos: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

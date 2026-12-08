@@ -18,7 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.Money;
 
 /**
@@ -45,12 +46,17 @@ public class CashSales {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final List<Sale> sales = new ArrayList<>();
-    private final Path file;
+    private final Snapshot snap;
     private final Clock clock;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
     public CashSales(Path file, Clock clock) {
-        this.file = file;
+        this(file, clock, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public CashSales(Path file, Clock clock, Db db) {
+        this.snap = Snapshot.of("cash", "las ventas en efectivo", file, db);
         this.clock = clock;
         load();
     }
@@ -109,23 +115,24 @@ public class CashSales {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            for (JsonNode n : json.readTree(file.toFile()).path("sales")) {
+            for (JsonNode n : loaded.path("sales")) {
                 Map<String, Integer> lines = new LinkedHashMap<>();
                 n.path("lines").fields().forEachRemaining(l -> lines.put(l.getKey(), l.getValue().asInt()));
                 sales.add(new Sale(n.path("id").asText(), n.path("accountId").asText(), n.path("amountCentavos").asLong(),
                         n.path("concept").asText(""), Map.copyOf(lines), Instant.parse(n.path("at").asText())));
             }
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer las ventas en efectivo en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las ventas en efectivo: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -136,16 +143,6 @@ public class CashSales {
             ObjectNode lines = n.putObject("lines");
             s.lines().forEach(lines::put);
         }
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar las ventas en efectivo: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

@@ -17,7 +17,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.TextNormalizer;
 
 /**
@@ -61,7 +62,7 @@ public class Catalog {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Shop> shops = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
     private final long maxPriceCentavos;
     private boolean restored;
 
@@ -70,7 +71,12 @@ public class Catalog {
      * @param maxPriceCentavos lo más que puede costar un producto o sumar un pedido
      */
     public Catalog(Path file, long maxPriceCentavos) {
-        this.file = file;
+        this(file, maxPriceCentavos, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Catalog(Path file, long maxPriceCentavos, Db db) {
+        this.snap = Snapshot.of("catalog", "el catálogo", file, db);
         this.maxPriceCentavos = maxPriceCentavos;
         load();
     }
@@ -335,11 +341,12 @@ public class Catalog {
     }
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            JsonNode root = json.readTree(file.toFile());
+            JsonNode root = loaded;
             root.path("shops").fields().forEachRemaining(e -> {
                 Shop shop = shop(e.getKey());
                 shop.token = e.getValue().path("token").asText(null);
@@ -350,13 +357,13 @@ public class Catalog {
                 }
             });
             restored = true;
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer el catálogo en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer el catálogo: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -374,16 +381,6 @@ public class Catalog {
                 }
             }
         });
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar el catálogo: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

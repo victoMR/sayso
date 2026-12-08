@@ -17,7 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.TextNormalizer;
 
 /**
@@ -59,14 +60,19 @@ public class Tabs {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, List<Tab>> books = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
     private final Clock clock;
     private final PaymentGateway gateway;
     private final long maxCentavos;
 
     /** @param file dónde se guarda, o null para tenerla solo en memoria */
     public Tabs(Path file, Clock clock, PaymentGateway gateway, long maxCentavos) {
-        this.file = file;
+        this(file, clock, gateway, maxCentavos, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Tabs(Path file, Clock clock, PaymentGateway gateway, long maxCentavos, Db db) {
+        this.snap = Snapshot.of("tabs", "la libreta de fiado", file, db);
         this.clock = clock;
         this.gateway = gateway;
         this.maxCentavos = maxCentavos;
@@ -312,11 +318,12 @@ public class Tabs {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            JsonNode root = json.readTree(file.toFile());
+            JsonNode root = loaded;
             for (JsonNode n : root.path("issued")) {
                 issued.add(new Issued(n.path("chargeId").asText(), n.path("token").asText(),
                         n.path("accountId").asText(), n.path("name").asText()));
@@ -329,13 +336,13 @@ public class Tabs {
                             n.path("shareToken").asText(null)));
                 }
             });
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer la libreta de fiado en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer la libreta de fiado: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -353,16 +360,6 @@ public class Tabs {
             links.addObject().put("chargeId", i.chargeId()).put("token", i.token()).put("accountId", i.accountId())
                     .put("name", i.name());
         }
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar la libreta de fiado: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

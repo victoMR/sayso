@@ -14,7 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 import mx.vozpagos.text.TextNormalizer;
 
 /**
@@ -39,11 +40,16 @@ public class Sellers {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, List<Seller>> teams = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
     public Sellers(Path file) {
-        this.file = file;
+        this(file, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Sellers(Path file, Db db) {
+        this.snap = Snapshot.of("sellers", "los vendedores", file, db);
         load();
     }
 
@@ -134,24 +140,25 @@ public class Sellers {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            json.readTree(file.toFile()).path("teams").fields().forEachRemaining(e -> {
+            loaded.path("teams").fields().forEachRemaining(e -> {
                 for (JsonNode s : e.getValue()) {
                     // Los vendedores guardados antes de que existiera su pantalla reciben su clave ahora.
                     team(e.getKey()).add(new Seller(s.path("id").asText(), s.path("name").asText(),
                             s.hasNonNull("key") ? s.path("key").asText() : newKey()));
                 }
             });
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer los vendedores en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer los vendedores: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -160,16 +167,6 @@ public class Sellers {
             ArrayNode list = all.putArray(account);
             team.forEach(s -> list.addObject().put("id", s.id()).put("name", s.name()).put("key", s.key()));
         });
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar los vendedores: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

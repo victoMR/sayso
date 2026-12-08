@@ -17,7 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 
 /**
  * Cooperachas: una meta («1,500 para el regalo de Ana») y un link donde cada quien pone lo que quiera.
@@ -54,13 +55,18 @@ public class Pools {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Pool> pools = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
     private final Clock clock;
     private final long maxCentavos;
 
     /** @param file dónde se guardan, o null para tenerlas solo en memoria */
     public Pools(Path file, Clock clock, long maxCentavos) {
-        this.file = file;
+        this(file, clock, maxCentavos, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Pools(Path file, Clock clock, long maxCentavos, Db db) {
+        this.snap = Snapshot.of("pools", "las cooperachas", file, db);
         this.clock = clock;
         this.maxCentavos = maxCentavos;
         load();
@@ -177,11 +183,12 @@ public class Pools {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            for (JsonNode n : json.readTree(file.toFile()).path("pools")) {
+            for (JsonNode n : loaded.path("pools")) {
                 List<Gift> gifts = new ArrayList<>();
                 for (JsonNode g : n.path("gifts")) {
                     gifts.add(new Gift(g.path("chargeId").asText(), g.path("name").asText(),
@@ -192,13 +199,13 @@ public class Pools {
                         List.copyOf(gifts), n.path("fixedCentavos").asLong(0));
                 pools.put(pool.token(), pool);
             }
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer las cooperachas en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las cooperachas: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -215,16 +222,6 @@ public class Pools {
                         .put("note", g.note() == null ? "" : g.note());
             }
         }
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar las cooperachas: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

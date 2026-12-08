@@ -17,7 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import mx.vozpagos.payments.PaymentException.Code;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 
 /**
  * Cuentas divididas que se comparten por link: cada persona tiene su nombre y su parte.
@@ -44,12 +45,17 @@ public class Bills {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Bill> bills = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
     private final Clock clock;
 
     /** @param file dónde se guardan, o null para tenerlas solo en memoria */
     public Bills(Path file, Clock clock) {
-        this.file = file;
+        this(file, clock, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Bills(Path file, Clock clock, Db db) {
+        this.snap = Snapshot.of("bills", "las cuentas divididas", file, db);
         this.clock = clock;
         load();
     }
@@ -117,11 +123,12 @@ public class Bills {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            for (JsonNode n : json.readTree(file.toFile()).path("bills")) {
+            for (JsonNode n : loaded.path("bills")) {
                 List<Part> parts = new ArrayList<>();
                 for (JsonNode p : n.path("parts")) {
                     List<String> ids = new ArrayList<>();
@@ -135,13 +142,13 @@ public class Bills {
                 bills.put(bill.token(), bill);
             }
             prune();
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer las cuentas en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer las cuentas: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -158,16 +165,6 @@ public class Bills {
                 p.chargeIds().forEach(ids::add);
             }
         }
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar las cuentas: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

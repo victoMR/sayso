@@ -15,7 +15,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 
 /**
  * Lo que la app sabe de una venta además del cobro: qué productos llevaba, a nombre de quién, qué vendedor
@@ -59,7 +60,7 @@ public class Orders {
 
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, Entry> entries = new LinkedHashMap<>();
-    private final Path file;
+    private final Snapshot snap;
     private final Clock clock;
     private final PaymentGateway gateway;
     private final Catalog catalog;
@@ -67,7 +68,12 @@ public class Orders {
 
     /** @param file dónde se guarda, o null para tenerlo solo en memoria */
     public Orders(Path file, Clock clock, PaymentGateway gateway, Catalog catalog, Loyalty loyalty) {
-        this.file = file;
+        this(file, clock, gateway, catalog, loyalty, null);
+    }
+
+    /** @param db la base de datos: si hay, el estado vive ahí y {@code file} solo se importa una vez */
+    public Orders(Path file, Clock clock, PaymentGateway gateway, Catalog catalog, Loyalty loyalty, Db db) {
+        this.snap = Snapshot.of("orders", "los pedidos", file, db);
         this.clock = clock;
         this.gateway = gateway;
         this.catalog = catalog;
@@ -210,11 +216,12 @@ public class Orders {
     // ------------------------------------------------------------------ archivo
 
     private void load() {
-        if (file == null || !Files.isRegularFile(file)) {
+        JsonNode loaded = snap.read();
+        if (loaded == null) {
             return;
         }
         try {
-            for (JsonNode n : json.readTree(file.toFile()).path("orders")) {
+            for (JsonNode n : loaded.path("orders")) {
                 Map<String, Integer> lines = new LinkedHashMap<>();
                 n.path("lines").fields().forEachRemaining(l -> lines.put(l.getKey(), l.getValue().asInt()));
                 Entry e = new Entry(n.path("chargeId").asText(), n.path("accountId").asText(), n.path("number").asInt(),
@@ -227,13 +234,13 @@ public class Orders {
                         n.hasNonNull("readyAt") ? Instant.parse(n.path("readyAt").asText()) : null);
                 entries.put(e.chargeId(), e);
             }
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("No pude leer los pedidos en " + file + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("No pude leer los pedidos: " + e.getMessage(), e);
         }
     }
 
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = json.createObjectNode();
@@ -262,16 +269,6 @@ public class Orders {
             ObjectNode lines = n.putObject("lines");
             e.lines().forEach(lines::put);
         }
-        try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            json.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), root);
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            throw new IllegalStateException("No pude guardar los pedidos: " + e.getMessage(), e);
-        }
+        snap.write(root);
     }
 }

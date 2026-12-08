@@ -17,7 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import mx.vozpagos.storage.DurableFiles;
+import mx.vozpagos.storage.Db;
+import mx.vozpagos.storage.Snapshot;
 
 /**
  * Cobros recurrentes: «cobra 300 pesos cada semana por clases».
@@ -107,6 +108,8 @@ public class RecurringCharges {
     private long sequence;
     /** Archivo JSON donde se guarda la agenda, o null para no guardarla. */
     private final Path file;
+    private final Snapshot snap;
+    private final boolean viaDb;
     private final boolean restored;
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -116,10 +119,17 @@ public class RecurringCharges {
 
     /** @param file archivo de la agenda; si existe se carga, y cada cambio se guarda ahí */
     public RecurringCharges(PaymentGateway gateway, Clock clock, Path file) {
+        this(gateway, clock, file, null);
+    }
+
+    /** @param db la base de datos: si hay, la agenda vive ahí y {@code file} solo se importa una vez */
+    public RecurringCharges(PaymentGateway gateway, Clock clock, Path file, Db db) {
         this.gateway = gateway;
         this.clock = clock;
         this.file = file;
-        this.restored = file != null && Files.exists(file) && load();
+        this.viaDb = db != null;
+        this.snap = Snapshot.of("recurring", "la agenda de cobros recurrentes", file, db);
+        this.restored = load();
     }
 
     /** ¿Arrancó con una agenda guardada? (Si no, es la primera vez o el archivo no se pudo leer.) */
@@ -128,8 +138,21 @@ public class RecurringCharges {
     }
 
     private boolean load() {
+        JsonNode root;
         try {
-            JsonNode root = JSON.readTree(Files.readString(file));
+            root = snap.read();
+        } catch (RuntimeException e) {
+            if (viaDb) {
+                // Con la base no se arranca con la agenda vacía: el siguiente guardado borraría la de verdad.
+                throw e;
+            }
+            setAside();
+            return false;
+        }
+        if (root == null) {
+            return false;
+        }
+        try {
             for (JsonNode n : root.path("recurring")) {
                 Recurring r = new Recurring(n.path("id").asText(), n.path("accountId").asText(),
                         n.path("amountCentavos").asLong(), n.hasNonNull("concept") ? n.get("concept").asText() : null,
@@ -144,23 +167,33 @@ public class RecurringCharges {
                 }
             }
             return true;
-        } catch (IOException | RuntimeException e) {
-            // Un archivo ilegible no se pisa: se aparta para poder revisarlo y se empieza con la agenda vacía.
+        } catch (RuntimeException e) {
+            if (viaDb) {
+                throw new IllegalStateException("La agenda de cobros recurrentes de la base no se pudo leer: "
+                        + e.getMessage(), e);
+            }
             byAccount.clear();
             sequence = 0;
-            try {
-                Files.move(file, file.resolveSibling(file.getFileName() + ".ilegible"),
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException ignored) {
-                // si ni siquiera se puede apartar, el siguiente guardado lo reemplaza
-            }
+            setAside();
             return false;
+        }
+    }
+
+    /** Un archivo ilegible no se pisa: se aparta para poder revisarlo y se empieza con la agenda vacía. */
+    private void setAside() {
+        byAccount.clear();
+        sequence = 0;
+        try {
+            Files.move(file, file.resolveSibling(file.getFileName() + ".ilegible"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException ignored) {
+            // si ni siquiera se puede apartar, el siguiente guardado lo reemplaza
         }
     }
 
     /** Guarda toda la agenda. Escribe a un temporal y lo renombra, para no dejar un archivo a medias. */
     private void save() {
-        if (file == null) {
+        if (!snap.enabled()) {
             return;
         }
         ObjectNode root = JSON.createObjectNode();
@@ -177,16 +210,11 @@ public class RecurringCharges {
             n.put("openChargeId", r.openChargeId());
         }));
         try {
-            Path dir = file.toAbsolutePath().getParent();
-            Files.createDirectories(dir);
-            Path tmp = Files.createTempFile(dir, "agenda", ".tmp");
-            Files.writeString(tmp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
-            DurableFiles.replace(tmp, file);
-        } catch (IOException e) {
-            DurableFiles.failed(file, e);
-            // El cambio ya quedó en memoria: no se deshace por no poder escribir, pero se avisa.
+            snap.write(root);
+        } catch (IllegalStateException e) {
+            // El cambio ya quedó en memoria: no se deshace por no poder escribir, pero se avisa (y la salud lo marca).
             org.slf4j.LoggerFactory.getLogger(RecurringCharges.class)
-                    .warn("No se pudo guardar la agenda de cobros recurrentes en {}: {}", file, e.toString());
+                    .warn("No se pudo guardar la agenda de cobros recurrentes: {}", e.getMessage());
         }
     }
 

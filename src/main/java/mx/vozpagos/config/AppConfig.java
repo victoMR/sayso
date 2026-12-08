@@ -275,9 +275,10 @@ public class AppConfig {
      */
     @Bean
     public mx.vozpagos.payments.RecurringCharges recurringCharges(PaymentGateway gateway, Settings settings,
-            Clock clock, @Value("${vozpagos.recurring.file:data/agenda/cobros-recurrentes.json}") String file) {
+            Clock clock, @Value("${vozpagos.recurring.file:data/agenda/cobros-recurrentes.json}") String file,
+            ObjectProvider<Db> db) {
         var recurring = new mx.vozpagos.payments.RecurringCharges(gateway, clock,
-                file.isBlank() ? null : java.nio.file.Path.of(file));
+                file.isBlank() ? null : java.nio.file.Path.of(file), db.getIfAvailable());
         // El ejemplo solo se siembra la primera vez: si ya hay agenda guardada, se respeta tal cual.
         if (gateway instanceof InMemoryPaymentGateway && !recurring.restored()) {
             recurring.create(settings.demoAccountId(), 30_000L, "clases de guitarra",
@@ -292,9 +293,9 @@ public class AppConfig {
      */
     @Bean
     public mx.vozpagos.payments.Catalog catalog(PaymentGateway gateway, Settings settings,
-            @Value("${vozpagos.catalog.file:data/agenda/catalogo.json}") String file) {
+            @Value("${vozpagos.catalog.file:data/agenda/catalogo.json}") String file, ObjectProvider<Db> db) {
         var catalog = new mx.vozpagos.payments.Catalog(file.isBlank() ? null : java.nio.file.Path.of(file),
-                settings.maxTransferCentavos());
+                settings.maxTransferCentavos(), db.getIfAvailable());
         if (gateway instanceof InMemoryPaymentGateway && !catalog.restored()) {
             catalog.add(settings.demoAccountId(), "Café", 3_500L);
             catalog.add(settings.demoAccountId(), "Pan dulce", 1_800L);
@@ -306,53 +307,53 @@ public class AppConfig {
     /** Vendedores del negocio, cada uno con su propio código. */
     @Bean
     public mx.vozpagos.payments.Sellers sellers(
-            @Value("${vozpagos.sellers.file:data/agenda/vendedores.json}") String file) {
-        return new mx.vozpagos.payments.Sellers(file.isBlank() ? null : java.nio.file.Path.of(file));
+            @Value("${vozpagos.sellers.file:data/agenda/vendedores.json}") String file, ObjectProvider<Db> db) {
+        return new mx.vozpagos.payments.Sellers(file.isBlank() ? null : java.nio.file.Path.of(file), db.getIfAvailable());
     }
 
     /** Tarjeta de sellos para clientes frecuentes. */
     @Bean
     public mx.vozpagos.payments.Loyalty loyalty(Clock clock,
-            @Value("${vozpagos.loyalty.file:data/agenda/sellos.json}") String file) {
-        return new mx.vozpagos.payments.Loyalty(file.isBlank() ? null : java.nio.file.Path.of(file), clock);
+            @Value("${vozpagos.loyalty.file:data/agenda/sellos.json}") String file, ObjectProvider<Db> db) {
+        return new mx.vozpagos.payments.Loyalty(file.isBlank() ? null : java.nio.file.Path.of(file), clock, db.getIfAvailable());
     }
 
     /** Lo que se sabe de cada venta: pedidos por entregar, existencias, vendedor y sellos. */
     @Bean
     public mx.vozpagos.payments.Orders orders(PaymentGateway gateway, Clock clock,
             mx.vozpagos.payments.Catalog catalog, mx.vozpagos.payments.Loyalty loyalty,
-            @Value("${vozpagos.orders.file:data/agenda/pedidos.json}") String file) {
+            @Value("${vozpagos.orders.file:data/agenda/pedidos.json}") String file, ObjectProvider<Db> db) {
         return new mx.vozpagos.payments.Orders(file.isBlank() ? null : java.nio.file.Path.of(file), clock, gateway,
-                catalog, loyalty);
+                catalog, loyalty, db.getIfAvailable());
     }
 
     /** La libreta de fiado: quién le debe cuánto al negocio. */
     @Bean
     public mx.vozpagos.payments.Tabs tabs(PaymentGateway gateway, Settings settings, Clock clock,
-            @Value("${vozpagos.tabs.file:data/agenda/fiado.json}") String file) {
+            @Value("${vozpagos.tabs.file:data/agenda/fiado.json}") String file, ObjectProvider<Db> db) {
         return new mx.vozpagos.payments.Tabs(file.isBlank() ? null : java.nio.file.Path.of(file), clock, gateway,
-                settings.maxTransferCentavos());
+                settings.maxTransferCentavos(), db.getIfAvailable());
     }
 
     /** Cooperachas: una meta y un link donde cada quien pone lo que quiera. */
     @Bean
     public mx.vozpagos.payments.Pools pools(Settings settings, Clock clock,
-            @Value("${vozpagos.pools.file:data/agenda/cooperachas.json}") String file) {
+            @Value("${vozpagos.pools.file:data/agenda/cooperachas.json}") String file, ObjectProvider<Db> db) {
         return new mx.vozpagos.payments.Pools(file.isBlank() ? null : java.nio.file.Path.of(file), clock,
-                settings.maxTransferCentavos());
+                settings.maxTransferCentavos(), db.getIfAvailable());
     }
 
     /** Cuentas divididas que se comparten por link. */
     @Bean
     public mx.vozpagos.payments.Bills bills(Clock clock,
-            @Value("${vozpagos.bills.file:data/agenda/cuentas.json}") String file) {
-        return new mx.vozpagos.payments.Bills(file.isBlank() ? null : java.nio.file.Path.of(file), clock);
+            @Value("${vozpagos.bills.file:data/agenda/cuentas.json}") String file, ObjectProvider<Db> db) {
+        return new mx.vozpagos.payments.Bills(file.isBlank() ? null : java.nio.file.Path.of(file), clock, db.getIfAvailable());
     }
 
     @Bean
     public mx.vozpagos.payments.CashSales cashSales(Clock clock,
-            @Value("${vozpagos.cash.file:data/agenda/efectivo.json}") String file) {
-        return new mx.vozpagos.payments.CashSales(file.isBlank() ? null : java.nio.file.Path.of(file), clock);
+            @Value("${vozpagos.cash.file:data/agenda/efectivo.json}") String file, ObjectProvider<Db> db) {
+        return new mx.vozpagos.payments.CashSales(file.isBlank() ? null : java.nio.file.Path.of(file), clock, db.getIfAvailable());
     }
 
     @Bean

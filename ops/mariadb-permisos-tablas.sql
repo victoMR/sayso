@@ -14,4 +14,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_charges           TO 'sayso
 GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_external_payments TO 'sayso_app'@'127.0.0.1';
 GRANT SELECT, INSERT, UPDATE, DELETE ON sayso.ledger_practice          TO 'sayso_app'@'127.0.0.1';
 
+-- Fase 2: el estado de los almacenes. La app guarda y actualiza registros, pero no puede borrarlos.
+GRANT SELECT, INSERT, UPDATE                 ON sayso.store_documents          TO 'sayso_app'@'127.0.0.1';
+
 FLUSH PRIVILEGES;
