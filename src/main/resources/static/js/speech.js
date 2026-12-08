@@ -28,6 +28,34 @@ export function setVoiceGender(value) {
   try { localStorage.setItem(GENDER_KEY, gender); } catch (e) { /* modo privado */ }
 }
 
+// Velocidad y tono con que habla el asistente. Se recuerdan en este equipo; 1 es lo normal de la voz elegida.
+const RATE_KEY = 'sayso-voz-velocidad';
+const TONE_KEY = 'sayso-voz-tono';
+export const RATE_RANGE = { min: 0.7, max: 1.4, step: 0.05, normal: 1 };
+export const TONE_RANGE = { min: 0.7, max: 1.3, step: 0.05, normal: 1 };
+const clamp = (v, r) => Math.min(r.max, Math.max(r.min, Number.isFinite(v) ? v : r.normal));
+function readNumber(key, range) {
+  try { const raw = localStorage.getItem(key); return raw === null ? range.normal : clamp(parseFloat(raw), range); }
+  catch (e) { return range.normal; /* modo privado */ }
+}
+let rate = readNumber(RATE_KEY, RATE_RANGE);
+let tone = readNumber(TONE_KEY, TONE_RANGE);
+export function voiceRate() { return rate; }
+export function voiceTone() { return tone; }
+export function setVoiceRate(value) {
+  rate = clamp(value, RATE_RANGE);
+  try { localStorage.setItem(RATE_KEY, String(rate)); } catch (e) { /* modo privado */ }
+}
+export function setVoiceTone(value) {
+  tone = clamp(value, TONE_RANGE);
+  try { localStorage.setItem(TONE_KEY, String(tone)); } catch (e) { /* modo privado */ }
+}
+export function resetVoiceTuning() {
+  rate = RATE_RANGE.normal;
+  tone = TONE_RANGE.normal;
+  try { localStorage.removeItem(RATE_KEY); localStorage.removeItem(TONE_KEY); } catch (e) { /* modo privado */ }
+}
+
 /** La voz elegida en este navegador: {voice, exact} (voice es null si no hay voz en español). */
 export function currentVoice() {
   if (!('speechSynthesis' in window)) { return { voice: null, exact: false }; }
@@ -95,9 +123,9 @@ export function speak(text, { force = false } = {}) {
     u.lang = 'es-MX';
     const { voice, exact } = currentVoice();
     if (voice) { u.voice = voice; u.lang = voice.lang; }
-    // Sin voz de ese género en el navegador: se baja o sube el tono de la que hay.
-    if (!exact) { u.pitch = gender === 'male' ? 0.7 : 1.1; }
-    u.rate = 0.98;
+    // Sin voz de ese género en el navegador: se baja o sube el tono de la que hay. Encima va lo que la persona ajustó.
+    u.pitch = Math.min(2, (exact ? 1 : gender === 'male' ? 0.7 : 1.1) * tone);
+    u.rate = rate;
     u.onstart = () => { if (id === speakId) { announce('speaking'); } };
     u.onend = finish;
     u.onerror = finish;

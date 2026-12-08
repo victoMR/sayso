@@ -5,11 +5,23 @@
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
-import { canListen, currentVoice, setVoiceGender, speak, voiceGender } from '../speech.js';
+import {
+  canListen, currentVoice, RATE_RANGE, resetVoiceTuning, setVoiceGender, setVoiceRate, setVoiceTone, speak, TONE_RANGE,
+  voiceGender, voiceRate, voiceTone
+} from '../speech.js';
 import { accountName } from './bank.js';
 
 const HOME_KEY = 'sayso-inicio';
 const SAMPLE = 'Hola, soy tu asistente. Así sueno.';
+
+function speedWords(v) {
+  const label = v < 0.9 ? 'Más lenta' : v > 1.1 ? 'Más rápida' : 'Normal';
+  return `${label} · ${v.toFixed(2).replace(/0$/, '')}×`;
+}
+function toneWords(v) {
+  const label = v < 0.9 ? 'Más grave' : v > 1.1 ? 'Más aguda' : 'Normal';
+  return `${label} · ${v.toFixed(2).replace(/0$/, '')}`;
+}
 
 /** La sección en la que abre la app: 'send' o 'charge'. */
 export function homeSection() {
@@ -86,6 +98,16 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
         : 'Este navegador no trae esa voz: se ajusta el tono. En Edge hay voces «Natural» de hombre y mujer.';
     $('setVoiceTry').hidden = !voice;
 
+    // Velocidad y tono: deslizadores con lo que significa el valor en palabras.
+    const speed = $('setSpeed');
+    const pitch = $('setTone');
+    for (const [el, range, value] of [[speed, RATE_RANGE, voiceRate()], [pitch, TONE_RANGE, voiceTone()]]) {
+      el.min = range.min; el.max = range.max; el.step = range.step; el.value = value;
+    }
+    $('setSpeedNote').textContent = speedWords(voiceRate());
+    $('setToneNote').textContent = toneWords(voiceTone());
+    $('setTuneReset').hidden = voiceRate() === RATE_RANGE.normal && voiceTone() === TONE_RANGE.normal;
+
     const home = homeSection();
     for (const b of $('setHome').children) { b.setAttribute('aria-checked', String(b.dataset.home === home)); }
 
@@ -139,6 +161,25 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
   if ('speechSynthesis' in window) {
     window.speechSynthesis.addEventListener('voiceschanged', () => { if (sheet.open) { render(); } });
   }
+  // Al mover el deslizador se ve el valor; al soltarlo suena la muestra con el ajuste nuevo.
+  $('setSpeed').addEventListener('input', (e) => {
+    setVoiceRate(parseFloat(e.target.value));
+    $('setSpeedNote').textContent = speedWords(voiceRate());
+    $('setTuneReset').hidden = false;
+  });
+  $('setTone').addEventListener('input', (e) => {
+    setVoiceTone(parseFloat(e.target.value));
+    $('setToneNote').textContent = toneWords(voiceTone());
+    $('setTuneReset').hidden = false;
+  });
+  for (const id of ['setSpeed', 'setTone']) {
+    $(id).addEventListener('change', () => { speak(SAMPLE, { force: true }); });
+  }
+  $('setTuneReset').addEventListener('click', () => {
+    resetVoiceTuning();
+    render();
+    speak(SAMPLE, { force: true });
+  });
   $('setVoiceTry').addEventListener('click', () => { speak(SAMPLE, { force: true }); });
   // El botón dice qué pasa: cargando la voz, sonando, o listo para volver a probar.
   window.addEventListener('sayso:voz', (e) => {
