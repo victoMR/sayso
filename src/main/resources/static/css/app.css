@@ -1028,9 +1028,3 @@ html[data-auth="pending"] body { visibility: hidden; animation: auth-reveal 0s 4
    y la vista se hacía más ancha que su tarjeta: se corría a un lado y el selector de arriba se movía. */
 .view-charge .suggestions { margin: 0; padding: 2px 0; }
 .view-charge { overflow-x: hidden; }
-
-/* Velocidad y tono de la voz: el deslizador ocupa el ancho de la fila, bajo el título */
-.set-tune { align-items: stretch; }
-.set-range { flex: 1 1 100%; width: 100%; min-height: 36px; margin: 0; accent-color: var(--ink); cursor: pointer; }
-.set-range:focus-visible { outline: 3px solid var(--voice); outline-offset: 2px; border-radius: 8px; }
-.set-tune-reset { flex: none; }

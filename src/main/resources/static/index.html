@@ -683,14 +683,14 @@
         <button id="setVoiceTry" type="button" class="voice-try"><span id="setVoiceTryText">Probar</span></button>
       </div>
     </li>
-    <li class="set-row set-tune">
-      <div class="set-what"><b id="setSpeedLabel">Velocidad al hablar</b><small id="setSpeedNote"></small></div>
-      <input id="setSpeed" class="set-range" type="range" aria-labelledby="setSpeedLabel" aria-describedby="setSpeedNote">
-    </li>
-    <li class="set-row set-tune">
-      <div class="set-what"><b id="setToneLabel">Tono de la voz</b><small id="setToneNote"></small></div>
-      <input id="setTone" class="set-range" type="range" aria-labelledby="setToneLabel" aria-describedby="setToneNote">
-      <button id="setTuneReset" class="btn btn-ghost btn-sm set-tune-reset" type="button" hidden>Restablecer velocidad y tono</button>
+    <li class="set-row">
+      <div class="set-what"><b id="setSpeedLabel">Velocidad al hablar</b><small>Al elegir, suena una muestra.</small></div>
+      <div id="setSpeed" class="chips" role="radiogroup" aria-labelledby="setSpeedLabel">
+        <button type="button" role="radio" data-rate="0.8" aria-checked="false">Lenta</button>
+        <button type="button" role="radio" data-rate="1" aria-checked="true">Normal</button>
+        <button type="button" role="radio" data-rate="1.2" aria-checked="false">Rápida</button>
+        <button type="button" role="radio" data-rate="1.4" aria-checked="false">Muy rápida</button>
+      </div>
     </li>
     <li class="set-row">
       <div class="set-what"><b>Modo mostrador</b><small>Pantalla completa que anuncia cada pago.</small></div>
