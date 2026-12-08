@@ -47,8 +47,8 @@
 
       <div class="door-field">
         <label for="email">Correo</label>
-        <input id="email" name="email" class="field" type="email" inputmode="email" autocomplete="email"
-               autocapitalize="none" spellcheck="false" maxlength="120" placeholder="tu@correo.com"
+        <input id="email" name="email" class="field" type="email" inputmode="email" autocomplete="username"
+               enterkeyhint="next" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="tu@correo.com"
                aria-describedby="emailError">
         <p id="emailError" class="door-error" hidden></p>
       </div>
@@ -66,13 +66,6 @@
           <li data-rule="digit">Un número</li>
         </ul>
         <p id="passwordError" class="door-error" hidden></p>
-      </div>
-
-      <div class="door-field" data-only="register" hidden>
-        <label for="confirm">Repite la contraseña</label>
-        <input id="confirm" name="confirm" class="field" type="password" autocomplete="new-password"
-               maxlength="72" aria-describedby="confirmError">
-        <p id="confirmError" class="door-error" hidden></p>
       </div>
 
       <div id="inviteField" class="door-field" data-only="invite" hidden>

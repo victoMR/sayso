@@ -4,12 +4,22 @@ import { api } from './api.js';
 import { appUrl, rememberAccount } from './account.js';
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['name', 'email', 'password', 'confirm', 'invite'];
+const FIELDS = ['name', 'email', 'password', 'invite'];
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
 let mode = 'login';        // 'login' | 'register'
 let inviteRequired = false;
 let sending = false;
+
+// Una invitación puede venir en el enlace (entrar.html#invitacion=CODIGO): así quien la recibe no teclea nada.
+// Va en el fragmento y no en la dirección, para que no viaje al servidor ni quede en sus bitácoras; en cuanto
+// se lee se borra de la barra.
+const linkedInvite = (() => {
+  const found = /^#invitacion=([^&\s]{1,64})$/.exec(location.hash);
+  if (!found) { return ''; }
+  try { return decodeURIComponent(found[1]); } catch (e) { return found[1]; }
+})();
+const startMode = () => (linkedInvite || location.hash === '#crear' ? 'register' : 'login');
 
 // ------------------------------------------------------------------ reglas de cada campo
 const RULES_UNMET = 'A la contraseña le falta algo de la lista.';
@@ -41,10 +51,6 @@ function check(field) {
       // Lo que le falta ya lo dice la lista de requisitos, que se pone en rojo: aquí no se repite.
       if (!RULES.length(value) || !RULES.letter(value) || !RULES.digit(value)) { return RULES_UNMET; }
       return value.toLowerCase() === $('email').value.trim().toLowerCase() ? 'La contraseña no puede ser tu correo.' : '';
-    case 'confirm':
-      if (!registering) { return ''; }
-      if (!value) { return 'Repite la contraseña.'; }
-      return value === $('password').value ? '' : 'Las contraseñas no coinciden.';
     case 'invite':
       return registering && inviteRequired && !value.trim() ? 'Escribe el código de invitación.' : '';
     default:
@@ -82,10 +88,12 @@ function setMode(next, { focus = false } = {}) {
   $('doorTitle').textContent = registering ? 'Crea tu cuenta' : 'Entra a tu cuenta';
   document.title = `${registering ? 'Crear cuenta' : 'Entrar'} · SaySo`;
   for (const el of document.querySelectorAll('[data-only="register"]')) { el.hidden = !registering; }
-  $('inviteField').hidden = !(registering && inviteRequired);
+  paintInvite();
+  $('email').autocomplete = registering ? 'email' : 'username';
   $('password').autocomplete = registering ? 'new-password' : 'current-password';
   $('doorNote').textContent = registering
-    ? 'Es una demostración: todas las cuentas ven el mismo negocio de prueba. Para enviar dinero, además de tu cuenta hace falta tu voz.'
+    ? (linkedInvite ? 'Tu invitación ya viene aplicada. ' : '')
+      + 'Es una demostración: todas las cuentas ven el mismo negocio de prueba. Para enviar dinero, además de tu cuenta hace falta tu voz.'
     : 'Todavía no hay recuperación por correo: si olvidaste tu contraseña, crea otra cuenta.';
   for (const field of FIELDS) { showError(field, ''); }
   showFormError('');
@@ -93,6 +101,11 @@ function setMode(next, { focus = false } = {}) {
   paintSubmit();
   try { history.replaceState(null, '', registering ? '#crear' : location.pathname + location.search); } catch (e) { /* sin historial */ }
   if (focus) { $(registering ? 'name' : 'email').focus(); }
+}
+
+/** El código de invitación solo se pide si hace falta y no vino ya en el enlace. */
+function paintInvite() {
+  $('inviteField').hidden = !(mode === 'register' && inviteRequired && !linkedInvite);
 }
 
 function paintSubmit() {
@@ -151,22 +164,19 @@ for (const field of FIELDS) {
   $(field).addEventListener('blur', () => { if ($(field).value) { showError(field, check(field)); } });
   $(field).addEventListener('input', () => {
     if ($(field).getAttribute('aria-invalid') === 'true' && !check(field)) { showError(field, ''); }
-    if (field === 'password') {
-      paintRules();
-      if ($('confirm').getAttribute('aria-invalid') === 'true' && !check('confirm')) { showError('confirm', ''); }
-    }
+    if (field === 'password') { paintRules(); }
   });
 }
 
 $('showPassword').addEventListener('click', () => {
   const show = $('password').type === 'password';
   $('password').type = show ? 'text' : 'password';
-  $('confirm').type = show ? 'text' : 'password';
   $('showPassword').setAttribute('aria-pressed', String(show));
   $('showPassword').textContent = show ? 'Ocultar' : 'Mostrar';
 });
 
-setMode(location.hash === '#crear' ? 'register' : 'login');
+if (linkedInvite) { $('invite').value = linkedInvite; }
+setMode(startMode());
 
 try {
   const me = await api.me();
@@ -176,7 +186,7 @@ try {
     location.replace(appUrl());
   }
   inviteRequired = Boolean(me.inviteRequired);
-  $('inviteField').hidden = !(mode === 'register' && inviteRequired);
+  paintInvite();
 } catch (e) {
   showFormError(e.message);
 }

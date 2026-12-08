@@ -455,6 +455,7 @@ $('enrollPrompt').addEventListener('click', () => enrollment && enrollment.open(
 // ------------------------------------------------------------------ dónde recibes
 let bankTimer = 0;
 const bank = createBank({
+  defaultHolder: account ? account.name : '',
   onChange: (money) => {
     // El aviso en Cobrar sale mientras no haya una cuenta activa recibiendo.
     const now = money && money.available ? money.state : 'active';

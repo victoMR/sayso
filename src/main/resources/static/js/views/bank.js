@@ -28,9 +28,10 @@ export function accountName(account) {
 }
 
 /**
- * @param {{onChange:(info:object|null)=>void}} deps onChange recibe lo último que se sabe de las cuentas
+ * @param {{onChange:(info:object|null)=>void, defaultHolder?:string}} deps onChange recibe lo último que se sabe
+ *   de las cuentas; defaultHolder es el nombre con el que ya entró la persona, que llega escrito como titular
  */
-export function createBank({ onChange }) {
+export function createBank({ onChange, defaultHolder = '' }) {
   const sheet = $('bankSheet');
   const FIELDS = ['bankHolder', 'bankClabe', 'bankPassword'];
   const BY_API = { holder: 'bankHolder', clabe: 'bankClabe', password: 'bankPassword' };
@@ -87,6 +88,30 @@ export function createBank({ onChange }) {
   function entity() {
     const on = [...$('bankEntity').children].find((b) => b.getAttribute('aria-checked') === 'true');
     return on ? on.dataset.entity : 'PERSON';
+  }
+
+  /** Una cuenta personal casi siempre está a nombre de quien entró: se pone sola y se puede cambiar. */
+  function prefillHolder() {
+    const holder = $('bankHolder');
+    if (!holder.value.trim() && defaultHolder && entity() === 'PERSON') {
+      holder.value = defaultHolder;
+      $('bankHolderHint').textContent = 'Ya puse tu nombre. Cámbialo si la cuenta está a otro nombre; debe ser como en tu banco.';
+    }
+  }
+
+  /** Lo siguiente que falta: la CLABE si el nombre ya está, y si no el nombre. */
+  function focusNext() {
+    ($('bankHolder').value.trim() ? $('bankClabe') : $('bankHolder')).focus();
+  }
+
+  /** Con la CLABE completa y bien, el cursor pasa a lo que sigue sin que haya que tocar nada. */
+  function advanceFromClabe() {
+    const field = $('bankClabe');
+    const clabe = digitsOf(field.value);
+    if (!/^\d{18}$/.test(clabe) || !checkDigitOk(clabe)) { return; }
+    // Solo si se estaba escribiendo o pegando al final: corregir un dígito a media CLABE no debe mover el cursor.
+    if (field.selectionStart !== field.value.length) { return; }
+    if (info && info.passwordRequired) { $('bankPassword').focus(); } else { $('bankSubmit').focus(); }
   }
 
   /** La tarjeta de una cuenta: su estado, a nombre de quién y, si puede recibir y no recibe, el botón. */
@@ -158,6 +183,7 @@ export function createBank({ onChange }) {
     }
 
     if (showForm) {
+      prefillHolder();
       $('bankPasswordBox').hidden = !info.passwordRequired;
       $('bankSubmit').disabled = sending;
       $('bankSubmit').textContent = sending ? 'Registrando…' : 'Registrar cuenta';
@@ -184,6 +210,8 @@ export function createBank({ onChange }) {
     sheet.showModal();
     await refresh();
     render();
+    // Sin cuentas todavía el formulario ya está abierto: el cursor cae en lo que falta, no en la «x».
+    if (!$('bankForm').hidden) { focusNext(); }
   }
 
   async function submit(event) {
@@ -260,19 +288,25 @@ export function createBank({ onChange }) {
   $('bankForm').addEventListener('submit', submit);
   $('bankPick').addEventListener('submit', pick);
   $('bankPickCancel').addEventListener('click', () => { picking = null; clearForm(); render(); });
-  $('bankChange').addEventListener('click', () => { editing = true; render(); $('bankHolder').focus(); });
+  $('bankChange').addEventListener('click', () => { editing = true; render(); focusNext(); });
   $('bankCancel').addEventListener('click', () => { editing = false; clearForm(); render(); });
   $('bankEntity').addEventListener('click', (e) => {
     const b = e.target.closest('[data-entity]');
     if (!b) { return; }
     for (const other of $('bankEntity').children) { other.setAttribute('aria-checked', String(other === b)); }
-    $('bankHolderLabel').textContent = b.dataset.entity === 'BUSINESS' ? 'Razón social' : 'Nombre del titular';
+    const business = b.dataset.entity === 'BUSINESS';
+    $('bankHolderLabel').textContent = business ? 'Razón social' : 'Nombre del titular';
+    // El nombre que se puso solo era de la persona: para un negocio se quita; al volver a «persona» regresa.
+    if (business && $('bankHolder').value.trim() === defaultHolder) { $('bankHolder').value = ''; }
+    $('bankHolderHint').textContent = business ? 'Como aparece en el contrato de la cuenta.' : 'Tal como aparece en tu banco.';
+    prefillHolder();
+    focusNext();
   });
   for (const id of FIELDS) {
     $(id).addEventListener('blur', () => { if ($(id).value) { showError(id, check(id)); } });
     $(id).addEventListener('input', () => {
       if ($(id).getAttribute('aria-invalid') === 'true' && !check(id)) { showError(id, ''); }
-      if (id === 'bankClabe') { paintClabeHint(); }
+      if (id === 'bankClabe') { paintClabeHint(); advanceFromClabe(); }
     });
   }
 
