@@ -321,8 +321,28 @@ function setBusy(busy) {
 }
 
 // ------------------------------------------------------------------ pestañas
+// Al recargar la página se vuelve a donde se estaba (sección y pestaña de dentro). Vive en sessionStorage:
+// una visita nueva sigue abriendo donde diga Ajustes.
+const VIEW_KEY = 'sayso-vista';
+const savedView = (() => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY));
+    if (v && typeof v.section === 'string' && SECTIONS[v.section]) {
+      return { section: v.section, panels: v.panels && typeof v.panels === 'object' ? v.panels : {} };
+    }
+  } catch (e) { /* sin almacenamiento o dato roto: se abre en el inicio de siempre */ }
+  return null;
+})();
+const openPanels = savedView ? { ...savedView.panels } : {};
+
+function rememberView() {
+  try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ section: state.section, panels: openPanels })); }
+  catch (e) { /* modo privado */ }
+}
+
 function setSection(section) {
   state.section = section;
+  rememberView();
   state.mode = section === 'send' ? 'send' : 'charge';
   const names = Object.keys(SECTIONS);
   for (const name of names) {
@@ -346,6 +366,8 @@ function selectTab(nav, panel) {
     t.setAttribute('aria-selected', String(t.dataset.panel === panel));
     $(t.dataset.panel).hidden = t.dataset.panel !== panel;
   }
+  openPanels[nav] = panel;
+  rememberView();
 }
 
 /** Pone al día lo que esté a la vista en este momento. */
@@ -374,7 +396,8 @@ function syncMute() {
 }
 
 // ------------------------------------------------------------------ arranque
-async function start() {
+/** @param {boolean} auto true al recargar: se vuelve a entrar solo y sin que el asistente hable. */
+async function start(auto = false) {
   $('startBtn').disabled = true;
   $('startBtn').textContent = 'Conectando…';
   try {
@@ -403,7 +426,17 @@ async function start() {
     $('settingsBtn').hidden = false;
     $('helpLink').hidden = false;
     // Instalada como app abre directo en Cobrar: es lo que se usa en el mostrador. Si no, donde diga Ajustes.
-    setSection(new URLSearchParams(location.search).get('modo') === 'cobrar' ? 'charge' : homeSection());
+    const wanted = new URLSearchParams(location.search).get('modo') === 'cobrar' ? 'charge'
+      : savedView ? savedView.section : homeSection();
+    setSection(wanted);
+    if (savedView) {
+      // Las pestañas de dentro (Fiado, Cooperacha, Ventas…) vuelven a como estaban.
+      for (const [nav, panel] of Object.entries(savedView.panels)) {
+        const tabs = $(nav) ? [...$(nav).children] : [];
+        if (tabs.some((t) => t.dataset.panel === panel)) { selectTab(nav, panel); }
+      }
+      refreshVisible();
+    }
     if (state.status.voiceMode !== 'onnx') {
       setBalance(reply.balanceDisplay, 'Modo demo: la verificación de voz es simulada. No usar con dinero real.');
     }
@@ -435,7 +468,7 @@ async function start() {
     if (!state.status.enrolled) {
       enrollment.open();
     } else {
-      speak(reply.say); // sin await: hablar no bloquea los botones
+      if (!auto) { speak(reply.say); } // sin await: hablar no bloquea los botones; al recargar, en silencio
     }
   } catch (e) {
     $('startBtn').disabled = false;
@@ -444,8 +477,10 @@ async function start() {
   }
 }
 
-$('startBtn').addEventListener('click', start);
+$('startBtn').addEventListener('click', () => start());
 $('accessCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { start(); } });
+// Al recargar con la app ya abierta en esta pestaña no se vuelve a pedir «Empezar»: se entra y se queda donde estaba.
+if (savedView) { start(true); }
 $('micBtn').addEventListener('click', onMic);
 for (const name of Object.keys(SECTIONS)) {
   $(SECTIONS[name].tab).addEventListener('click', () => setSection(name));
@@ -619,7 +654,10 @@ $('installBtn').addEventListener('click', installApp);
 createSettings({
   status: () => state.status,
   account: () => account,
-  onSignOut: signOut,
+  onSignOut: () => {
+    try { sessionStorage.removeItem(VIEW_KEY); } catch (e) { /* modo privado */ }
+    return signOut();
+  },
   onEnroll: () => enrollment && enrollment.open(),
   onForgotten: () => {
     state.status.enrolled = false;

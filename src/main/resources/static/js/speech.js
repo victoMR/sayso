@@ -1,5 +1,7 @@
 // Reconocimiento (Web Speech API) y síntesis de voz en español de México.
 
+import { pickVoice } from './voices.js';
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 /** true si el navegador puede convertir voz a texto (Chrome, Edge). */
@@ -15,6 +17,22 @@ export function setMuted(value) {
   if (value) { stopSpeaking(); }
 }
 export function isMuted() { return muted; }
+
+// Qué voz usa el asistente: de mujer (por defecto) o de hombre. Se recuerda en este equipo.
+const GENDER_KEY = 'sayso-voz';
+let gender = 'female';
+try { if (localStorage.getItem(GENDER_KEY) === 'male') { gender = 'male'; } } catch (e) { /* modo privado */ }
+export function voiceGender() { return gender; }
+export function setVoiceGender(value) {
+  gender = value === 'male' ? 'male' : 'female';
+  try { localStorage.setItem(GENDER_KEY, gender); } catch (e) { /* modo privado */ }
+}
+
+/** La voz elegida en este navegador: {voice, exact} (voice es null si no hay voz en español). */
+export function currentVoice() {
+  if (!('speechSynthesis' in window)) { return { voice: null, exact: false }; }
+  return pickVoice(window.speechSynthesis.getVoices(), gender);
+}
 
 /**
  * Escucha una frase y devuelve el texto ('' si no entendió).
@@ -57,8 +75,11 @@ export function speak(text) {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'es-MX';
-    const voice = window.speechSynthesis.getVoices().find((v) => v.lang === 'es-MX');
-    if (voice) { u.voice = voice; }
+    const { voice, exact } = currentVoice();
+    if (voice) { u.voice = voice; u.lang = voice.lang; }
+    // Sin voz de ese género en el navegador: se baja o sube el tono de la que hay.
+    if (!exact) { u.pitch = gender === 'male' ? 0.7 : 1.1; }
+    u.rate = 0.98;
     u.onend = resolve;
     u.onerror = resolve;
     window.speechSynthesis.speak(u);

@@ -5,7 +5,7 @@
 
 import { $ } from '../ui.js';
 import { api } from '../api.js';
-import { canListen } from '../speech.js';
+import { canListen, currentVoice, setVoiceGender, speak, voiceGender } from '../speech.js';
 import { accountName } from './bank.js';
 
 const HOME_KEY = 'sayso-inicio';
@@ -75,6 +75,16 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
       $('setBank').className = `btn ${urgent ? 'btn-primary' : 'btn-ghost'} btn-sm`;
     }
 
+    const gender = voiceGender();
+    for (const b of $('setVoice').querySelectorAll('[data-voice]')) {
+      b.setAttribute('aria-checked', String(b.dataset.voice === gender));
+    }
+    const { voice, exact } = currentVoice();
+    $('setVoiceNote').textContent = !voice ? 'Este navegador no trae voz en español: se usa la del sistema.'
+      : exact ? voice.name.replace(/^Microsoft /, '')
+        : 'Este navegador no trae esa voz: se ajusta el tono. En Edge hay voces «Natural» de hombre y mujer.';
+    $('setVoiceTry').hidden = !voice;
+
     const home = homeSection();
     for (const b of $('setHome').children) { b.setAttribute('aria-checked', String(b.dataset.home === home)); }
 
@@ -116,6 +126,15 @@ export function createSettings({ status, account, onSignOut, onEnroll, onForgott
     $('setSignOut').textContent = 'Cerrando…';
     onSignOut();
   });
+
+  $('setVoice').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-voice]');
+    if (!b) { return; }
+    setVoiceGender(b.dataset.voice);
+    render();
+    speak('Hola, soy tu asistente. Así sueno.');
+  });
+  $('setVoiceTry').addEventListener('click', () => { speak('Hola, soy tu asistente. Así sueno.'); });
 
   $('setHome').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
