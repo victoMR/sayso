@@ -73,10 +73,16 @@ public class BooksController {
     }
 
     public record TabRequest(String name, Long amountCentavos) {
+        public TabRequest {
+            name = Text.clean(name, Text.SHORT);
+        }
     }
 
     /** @param fixedCentavos si viene, es un anticipo de monto fijo y no una cooperacha */
     public record PoolRequest(String title, Long goalCentavos, Long fixedCentavos) {
+        public PoolRequest {
+            title = Text.clean(title, Text.SHORT);
+        }
     }
 
     /** @param note en un anticipo, lo que la persona avisó; solo lo ve quien abrió el link */
@@ -91,6 +97,11 @@ public class BooksController {
     }
 
     public record GiftRequest(Long amountCentavos, String name, String mode, String note) {
+        public GiftRequest {
+            name = Text.clean(name, Text.SHORT);
+            note = Text.clean(note, Text.LONG);
+            mode = Text.capped(mode, 40);
+        }
     }
 
     public record GiftCreated(int number, PaymentDto payment) {

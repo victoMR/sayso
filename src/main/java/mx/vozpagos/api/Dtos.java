@@ -11,9 +11,15 @@ public final class Dtos {
     }
 
     public record UtteranceRequest(String text) {
+        public UtteranceRequest {
+            text = Text.clean(text, Text.LONG);
+        }
     }
 
     public record ChargeRequest(Long amountCentavos, String concept) {
+        public ChargeRequest {
+            concept = Text.clean(concept, Text.SHORT);
+        }
     }
 
     /**

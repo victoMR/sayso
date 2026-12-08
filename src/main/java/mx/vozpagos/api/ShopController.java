@@ -69,6 +69,9 @@ public class ShopController {
     }
 
     public record ProductRequest(String name, Long priceCentavos, Integer stock) {
+        public ProductRequest {
+            name = Text.clean(name, Text.SHORT);
+        }
     }
 
     public record StockRequest(Integer stock) {
@@ -99,6 +102,18 @@ public class ShopController {
      */
     public record OrderRequest(List<Item> items, Long customCentavos, String note, Integer tipPercent, String mode,
                                String name, String seller, String card, String place, String comment) {
+        public OrderRequest {
+            note = Text.clean(note, Text.LONG);
+            name = Text.clean(name, Text.SHORT);
+            place = Text.clean(place, Text.SHORT);
+            comment = Text.clean(comment, Text.LONG);
+            mode = Text.capped(mode, 40);
+            seller = Text.capped(seller, 200);
+            card = Text.capped(card, 200);
+            if (items != null && items.size() > 200) {
+                throw new IllegalArgumentException("Demasiados productos.");
+            }
+        }
     }
 
     /**
@@ -370,6 +385,9 @@ public class ShopController {
     }
 
     public record SayRequest(String text) {
+        public SayRequest {
+            text = Text.clean(text, Text.LONG);
+        }
     }
 
     public record Heard(String id, String name, int quantity) {

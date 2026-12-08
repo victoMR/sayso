@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F0E8">
+<meta name="robots" content="noindex">
+<title>No encontramos esa página · SaySo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23C8F23A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14.5v3' stroke='%23121412' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<!-- Las rutas son absolutas a propósito: esta página se sirve en cualquier dirección que no exista, también en /a/b/c. -->
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/error.css">
+</head>
+<body class="lost-page">
+<main class="lost">
+  <header class="lost-top">
+    <a class="brand" href="/" aria-label="SaySo, ir al inicio">Say<b>So</b></a>
+    <a class="lost-link" href="/guia">Cómo se usa</a>
+  </header>
+
+  <section class="lost-card" aria-labelledby="lostTitle">
+    <!-- La voz de SaySo oyó una frase y luego silencio: aquí no hay nada. -->
+    <figure class="lost-wave" aria-hidden="true">
+      <svg viewBox="0 0 320 96" width="320" height="96" focusable="false">
+        <g fill="currentColor">
+          <rect x="8"   y="36" width="8" height="24" rx="4"/>
+          <rect x="30"  y="22" width="8" height="52" rx="4"/>
+          <rect x="52"  y="8"  width="8" height="80" rx="4"/>
+          <rect x="74"  y="28" width="8" height="40" rx="4"/>
+          <rect x="96"  y="16" width="8" height="64" rx="4"/>
+          <rect x="118" y="34" width="8" height="28" rx="4"/>
+          <rect x="140" y="26" width="8" height="44" rx="4"/>
+          <rect x="162" y="40" width="8" height="16" rx="4"/>
+        </g>
+        <path d="M188 48H312" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 14" opacity=".55"/>
+      </svg>
+    </figure>
+
+    <p class="lost-kicker">Error 404</p>
+    <h1 id="lostTitle" class="lost-title">Esa dirección no existe.</h1>
+    <p class="lost-lead">El enlace puede estar mal escrito o la página ya no está. Tu cuenta y tus cobros siguen donde estaban.</p>
+    <p class="lost-path" id="lostPath" hidden>No encontré <code id="lostCode"></code></p>
+
+    <div class="lost-actions">
+      <a class="btn btn-primary btn-block" href="/">Ir al inicio</a>
+      <a class="btn btn-block" href="/entrar">Entrar a mi cuenta</a>
+    </div>
+  </section>
+
+  <footer class="lost-foot">
+    <a href="/conoce">Qué es SaySo</a>
+    <a href="/privacidad">Aviso de privacidad</a>
+  </footer>
+</main>
+<script>
+  // Dice qué dirección se pidió. Va con textContent: lo que trae la barra nunca se interpreta como HTML.
+  (function () {
+    var path = location.pathname + location.search;
+    if (!path || path === '/') { return; }
+    document.getElementById('lostCode').textContent = path.length > 70 ? path.slice(0, 70) + '…' : path;
+    document.getElementById('lostPath').hidden = false;
+  })();
+</script>
+</body>
+</html>

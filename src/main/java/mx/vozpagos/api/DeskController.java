@@ -58,6 +58,9 @@ public class DeskController {
     }
 
     public record CashRequest(Long amountCentavos, String concept, List<ShopController.Item> items) {
+        public CashRequest {
+            concept = Text.clean(concept, Text.SHORT);
+        }
     }
 
     /** @param todayDisplay lo anotado en efectivo hoy, ya con esta venta */
@@ -65,6 +68,9 @@ public class DeskController {
     }
 
     public record SellerRequest(String name) {
+        public SellerRequest {
+            name = Text.clean(name, Text.SHORT);
+        }
     }
 
     /** @param cards tarjetas con al menos un sello; @param redeemed premios ya canjeados */
@@ -72,6 +78,9 @@ public class DeskController {
     }
 
     public record LoyaltyRequest(Integer goal, String reward) {
+        public LoyaltyRequest {
+            reward = Text.clean(reward, Text.SHORT);
+        }
     }
 
     private final SessionStore sessions;

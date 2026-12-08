@@ -34,10 +34,22 @@ public class AuthController {
     private static final int MAX_FAILURES = 5;
     private static final Duration LOCK = Duration.ofMinutes(5);
 
+    // Aquí solo se pone tope al largo: el nombre y el correo los revisa Accounts (y rechaza, con su mensaje, lo
+    // que no sirve) y la contraseña no se toca. El tope corta antes de gastar tiempo en revisar o en el hash.
     public record RegisterRequest(String name, String email, String password, String invite) {
+        public RegisterRequest {
+            name = Text.capped(name, 200);
+            email = Text.capped(email, 200);
+            password = Text.capped(password, 200);
+            invite = Text.capped(invite, 200);
+        }
     }
 
     public record LoginRequest(String email, String password) {
+        public LoginRequest {
+            email = Text.capped(email, 200);
+            password = Text.capped(password, 200);
+        }
     }
 
     private final Accounts accounts;

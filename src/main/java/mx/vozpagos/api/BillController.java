@@ -44,6 +44,13 @@ public class BillController {
 
     public record BillRequest(Long billCentavos, Integer tipPercent, Integer people, Boolean includesMe,
                               String concept, List<Long> shares, List<String> names) {
+        public BillRequest {
+            concept = Text.clean(concept, Text.SHORT);
+            names = Text.clean(names, Text.SHORT);
+            if (shares != null && shares.size() > 100) {
+                throw new IllegalArgumentException("Demasiadas partes.");
+            }
+        }
     }
 
     public record PartDto(int index, String name, long amountCentavos, String amountDisplay, boolean paid) {

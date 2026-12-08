@@ -38,6 +38,26 @@ class CleanUrlsTest {
     }
 
     @Test
+    void laDireccionQueNoExisteMuestraLaPaginaDeLaAppAlNavegadorYJsonAlResto() throws Exception {
+        mvc.perform(get("/no-existe").accept("text/html")).andExpect(forwardedUrl(null)).andExpect(status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentTypeCompatibleWith("text/html"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("Esa dirección no existe.")));
+        mvc.perform(get("/a/b/c").accept("text/html,application/xhtml+xml,*/*;q=0.8")).andExpect(status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("/css/error.css")));
+        // La API y los clientes que no piden HTML siguen recibiendo el JSON.
+        mvc.perform(get("/api/no-existe").accept("text/html")).andExpect(status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentTypeCompatibleWith("application/json"));
+        mvc.perform(get("/no-existe").accept("application/json")).andExpect(status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentTypeCompatibleWith("application/json"));
+    }
+
+    @Test
+    void elLoginRechazaDeEntradaCorreosYClavesEnormes() throws Exception {
+        String body = "{\"email\":\"" + "a".repeat(250) + "@x.com\",\"password\":\"x\"}";
+        mvc.perform(post("/api/auth/login").contentType("application/json").content(body)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void loQueNoEsUnaPaginaSigueComoEstaba() throws Exception {
         mvc.perform(get("/noexiste")).andExpect(status().isNotFound());
         mvc.perform(get("/noexiste.html")).andExpect(status().isNotFound());
